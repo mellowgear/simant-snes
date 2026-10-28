@@ -1,0 +1,9 @@
+*.sfc
+*.smc
+*.o
+*.d
+*.dbg
+*.sym
+build/
+tools/simlz
+tools/simgfx

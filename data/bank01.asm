@@ -1,0 +1,230 @@
+; Bank $01: data tables read by the code banks (no code here). Each label is an address some instruction reads
+; (lda $01xxxx,x). Tables with no reader found yet are in data/unknown/.
+; Known: the per-map tables of the surface close-up loader ($00:BCE0, see gfx/README.md: entry = map*3 + slot
+; for tiles), MapSoundSetTable (sound set per map, read at $00:982A), the overview colour table ($00:E680).
+; Text (menus, ticker lines such as $01:B13D) also lives in this bank: see text/.
+
+.segment "BANK01": far	; labels here are 24-bit (lda Data01_xxxx,x is a long read from banks $00/$04)
+.export DpadScrollXTable, DpadScrollYTable, QuarterSineTable, SectionIndoorAreas, SectionMapNumbers, MapOverviewTileOffsets, MapAntlionLevelTablePtrs, MapSoundSetTable, YellowAntMenuSfx, PpuInitTable, CloseUpTilesBanks, CloseUpTilesPtrs, CloseUpBgPalBanks, CloseUpBgPalPtrs, CloseUpObjPalBanks, CloseUpObjPalPtrs, CloseUpSpriteBanks, CloseUpSpritePtrs, Data01_9C08, ScenarioCursorDpadDelta, Data01_C778, EncyclopediaPictureBanks, EncyclopediaPicturePtrs, SurfaceOccupantColours, OverviewTerrainColours, BlackNestTerrainColours, RedNestTerrainColours, Data01_EC7F, Data01_ED7F, Data01_EE7F, OverviewBorderTiles, Data01_EF59, Data01_F043, Data01_F218, Data01_F308
+.include "data/input/dpad_scroll.asm"
+.include "data/math/quarter_sine.asm"
+.include "text/main_menu.asm"
+.include "data/maps/sections.asm"
+.include "data/maps/antlion_levels.asm"
+.include "data/maps/sound_sets.asm"
+.include "data/menus/yellow_ant_menu.asm"
+.include "text/game_menus.asm"
+.include "data/unknown/unknown_0189C5.asm"
+.include "text/encyclopedia_menu.asm"
+.include "data/unknown/unknown_018C1D.asm"
+.include "text/ending.asm"
+.include "data/ppu_init.asm"
+CloseUpTilesBanks:	; $01:996F
+	.byte ^Level6Surface1Gfx
+	.byte ^Level6Surface2Gfx
+	.byte ^Level6Surface3Gfx
+	.byte ^Level5Surface1Gfx
+	.byte ^Level5Surface2Gfx
+	.byte ^Level5Surface3Gfx
+	.byte ^Level8Surface1Gfx
+	.byte ^Level8Surface2Gfx
+	.byte ^Level8Surface3Gfx
+	.byte ^Level7Surface1Gfx
+	.byte ^Level7Surface2Gfx
+	.byte ^Level7Surface3Gfx
+	.byte ^Level4Surface1Gfx
+	.byte ^Level4Surface2Gfx
+	.byte ^Level4Surface3Gfx
+	.byte ^Level3Surface1Gfx
+	.byte ^Level3Surface2Gfx
+	.byte ^Level3Surface3Gfx
+	.byte ^Level1Surface1Gfx
+	.byte ^Level1Surface2Gfx
+	.byte ^Level1Surface3Gfx
+	.byte ^Level2Surface1Gfx
+	.byte ^Level2Surface2Gfx
+	.byte ^Level2Surface3Gfx
+	.byte ^YardSurface1Gfx
+	.byte ^YardSurface2Gfx
+	.byte ^YardSurface2Gfx
+	.byte ^YardSurface1Gfx
+	.byte ^YardSurface2Gfx
+	.byte ^YardSurface2Gfx
+	.byte ^YardSurface1Gfx
+	.byte ^YardSurface2Gfx
+	.byte ^YardSurface2Gfx
+	.byte ^Level4Surface1Gfx
+	.byte ^Level4Surface2Gfx
+	.byte ^Level4Surface3Gfx
+	.byte ^Level4Surface1Gfx
+	.byte ^Level4Surface2Gfx
+	.byte ^Level4Surface3Gfx
+	.byte ^Level4Surface1Gfx
+	.byte ^Level4Surface2Gfx
+	.byte ^Level4Surface3Gfx
+	.byte ^Level4Surface1Gfx
+	.byte ^Level4Surface2Gfx
+	.byte ^Level4Surface3Gfx
+	.byte ^Level4Surface1Gfx
+	.byte ^Level4Surface2Gfx
+	.byte ^Level4Surface3Gfx
+CloseUpTilesPtrs:	; $01:999F
+	.word .loword(Level6Surface1Gfx)
+	.word .loword(Level6Surface2Gfx)
+	.word .loword(Level6Surface3Gfx)
+	.word .loword(Level5Surface1Gfx)
+	.word .loword(Level5Surface2Gfx)
+	.word .loword(Level5Surface3Gfx)
+	.word .loword(Level8Surface1Gfx)
+	.word .loword(Level8Surface2Gfx)
+	.word .loword(Level8Surface3Gfx)
+	.word .loword(Level7Surface1Gfx)
+	.word .loword(Level7Surface2Gfx)
+	.word .loword(Level7Surface3Gfx)
+	.word .loword(Level4Surface1Gfx)
+	.word .loword(Level4Surface2Gfx)
+	.word .loword(Level4Surface3Gfx)
+	.word .loword(Level3Surface1Gfx)
+	.word .loword(Level3Surface2Gfx)
+	.word .loword(Level3Surface3Gfx)
+	.word .loword(Level1Surface1Gfx)
+	.word .loword(Level1Surface2Gfx)
+	.word .loword(Level1Surface3Gfx)
+	.word .loword(Level2Surface1Gfx)
+	.word .loword(Level2Surface2Gfx)
+	.word .loword(Level2Surface3Gfx)
+	.word .loword(YardSurface1Gfx)
+	.word .loword(YardSurface2Gfx)
+	.word .loword(YardSurface2Gfx)
+	.word .loword(YardSurface1Gfx)
+	.word .loword(YardSurface2Gfx)
+	.word .loword(YardSurface2Gfx)
+	.word .loword(YardSurface1Gfx)
+	.word .loword(YardSurface2Gfx)
+	.word .loword(YardSurface2Gfx)
+	.word .loword(Level4Surface1Gfx)
+	.word .loword(Level4Surface2Gfx)
+	.word .loword(Level4Surface3Gfx)
+	.word .loword(Level4Surface1Gfx)
+	.word .loword(Level4Surface2Gfx)
+	.word .loword(Level4Surface3Gfx)
+	.word .loword(Level4Surface1Gfx)
+	.word .loword(Level4Surface2Gfx)
+	.word .loword(Level4Surface3Gfx)
+	.word .loword(Level4Surface1Gfx)
+	.word .loword(Level4Surface2Gfx)
+	.word .loword(Level4Surface3Gfx)
+	.word .loword(Level4Surface1Gfx)
+	.word .loword(Level4Surface2Gfx)
+	.word .loword(Level4Surface3Gfx)
+.include "data/maps/closeup_palettes.asm"
+CloseUpSpriteBanks:	; $01:9A5F
+	.byte ^SpritesLevel6SurfaceGfx
+	.byte ^SpritesLevel5SurfaceGfx
+	.byte ^SpritesLevel8SurfaceGfx
+	.byte ^SpritesLevel7SurfaceGfx
+	.byte ^SpritesLevel4SurfaceGfx
+	.byte ^SpritesLevel3SurfaceGfx
+	.byte ^SpritesLevel1SurfaceGfx
+	.byte ^SpritesLevel2SurfaceGfx
+	.byte ^SpritesYardSurfaceGfx
+	.byte ^SpritesYardSurfaceGfx
+	.byte ^SpritesYardSurfaceGfx
+	.byte ^SpritesLevel4SurfaceGfx
+	.byte ^SpritesLevel4SurfaceGfx
+	.byte ^SpritesLevel4SurfaceGfx
+	.byte ^SpritesLevel4SurfaceGfx
+	.byte ^SpritesLevel4SurfaceGfx
+CloseUpSpritePtrs:	; $01:9A6F
+	.word .loword(SpritesLevel6SurfaceGfx)
+	.word .loword(SpritesLevel5SurfaceGfx)
+	.word .loword(SpritesLevel8SurfaceGfx)
+	.word .loword(SpritesLevel7SurfaceGfx)
+	.word .loword(SpritesLevel4SurfaceGfx)
+	.word .loword(SpritesLevel3SurfaceGfx)
+	.word .loword(SpritesLevel1SurfaceGfx)
+	.word .loword(SpritesLevel2SurfaceGfx)
+	.word .loword(SpritesYardSurfaceGfx)
+	.word .loword(SpritesYardSurfaceGfx)
+	.word .loword(SpritesYardSurfaceGfx)
+	.word .loword(SpritesLevel4SurfaceGfx)
+	.word .loword(SpritesLevel4SurfaceGfx)
+	.word .loword(SpritesLevel4SurfaceGfx)
+	.word .loword(SpritesLevel4SurfaceGfx)
+	.word .loword(SpritesLevel4SurfaceGfx)
+.include "data/unknown/unknown_019A8F.asm"
+.include "text/area_names.asm"
+.include "data/unknown/unknown_019B4A.asm"
+.include "text/history_labels.asm"
+.include "data/scenarios/scenario_icons.asm"
+.include "text/scenarios.asm"
+.include "data/unknown/unknown_019FB4.asm"
+.include "text/popups.asm"
+.include "text/tutorial.asm"
+.include "data/messages/message_groups.asm"
+EncyclopediaPictureBanks:	; $01:C796
+	.byte ^EncyclopediaIntroduction1Gfx
+	.byte ^EncyclopediaIntroduction2Gfx
+	.byte ^EncyclopediaIntroduction3Gfx
+	.byte ^EncyclopediaIntroduction4Gfx
+	.byte ^EncyclopediaIntroduction5Gfx
+	.byte ^EncyclopediaIntroduction6Gfx
+	.byte ^EncyclopediaAntLife1Gfx
+	.byte ^EncyclopediaAntLife2Gfx
+	.byte ^EncyclopediaAntLife3Gfx
+	.byte ^EncyclopediaAntLife4Gfx
+	.byte ^EncyclopediaAntLife5Gfx
+	.byte ^EncyclopediaAntLife6Gfx
+	.byte ^EncyclopediaAntLife7Gfx
+	.byte ^EncyclopediaAntLife8Gfx
+	.byte ^EncyclopediaAntLife9Gfx
+	.byte ^EncyclopediaAntLife10Gfx
+	.byte ^EncyclopediaAntLife11Gfx
+	.byte ^EncyclopediaAntsAtHome1Gfx
+	.byte ^EncyclopediaAntsAtHome2Gfx
+	.byte ^EncyclopediaAntsAtHome3Gfx
+	.byte ^EncyclopediaAntsAndRelatives1Gfx
+	.byte ^EncyclopediaAntsAndRelatives2Gfx
+	.byte ^EncyclopediaAntsAndRelatives3Gfx
+	.byte ^EncyclopediaAntsAndRelatives4Gfx
+	.byte ^EncyclopediaAntsAndRelatives5Gfx
+	.byte ^EncyclopediaAntsAndRelatives6Gfx
+	.byte ^EncyclopediaAntLife2Gfx
+	.byte ^EncyclopediaAntLife4Gfx
+	.byte ^EncyclopediaAntLife3Gfx
+	.byte ^EncyclopediaAntLife1Gfx
+EncyclopediaPicturePtrs:	; $01:C7B4
+	.word .loword(EncyclopediaIntroduction1Gfx)
+	.word .loword(EncyclopediaIntroduction2Gfx)
+	.word .loword(EncyclopediaIntroduction3Gfx)
+	.word .loword(EncyclopediaIntroduction4Gfx)
+	.word .loword(EncyclopediaIntroduction5Gfx)
+	.word .loword(EncyclopediaIntroduction6Gfx)
+	.word .loword(EncyclopediaAntLife1Gfx)
+	.word .loword(EncyclopediaAntLife2Gfx)
+	.word .loword(EncyclopediaAntLife3Gfx)
+	.word .loword(EncyclopediaAntLife4Gfx)
+	.word .loword(EncyclopediaAntLife5Gfx)
+	.word .loword(EncyclopediaAntLife6Gfx)
+	.word .loword(EncyclopediaAntLife7Gfx)
+	.word .loword(EncyclopediaAntLife8Gfx)
+	.word .loword(EncyclopediaAntLife9Gfx)
+	.word .loword(EncyclopediaAntLife10Gfx)
+	.word .loword(EncyclopediaAntLife11Gfx)
+	.word .loword(EncyclopediaAntsAtHome1Gfx)
+	.word .loword(EncyclopediaAntsAtHome2Gfx)
+	.word .loword(EncyclopediaAntsAtHome3Gfx)
+	.word .loword(EncyclopediaAntsAndRelatives1Gfx)
+	.word .loword(EncyclopediaAntsAndRelatives2Gfx)
+	.word .loword(EncyclopediaAntsAndRelatives3Gfx)
+	.word .loword(EncyclopediaAntsAndRelatives4Gfx)
+	.word .loword(EncyclopediaAntsAndRelatives5Gfx)
+	.word .loword(EncyclopediaAntsAndRelatives6Gfx)
+	.word .loword(EncyclopediaAntLife2Gfx)
+	.word .loword(EncyclopediaAntLife4Gfx)
+	.word .loword(EncyclopediaAntLife3Gfx)
+	.word .loword(EncyclopediaAntLife1Gfx)
+.include "text/encyclopedia.asm"
+.include "data/overview/colours.asm"
+.include "data/overview/tiles.asm"
+.include "data/actors/sprite_tables.asm"

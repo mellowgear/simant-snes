@@ -1,0 +1,175 @@
+; PPU register setup helpers.
+ResetPpuState:
+        stz     APUIO2
+        jsl     ResetActorSlots
+        jsr     HideAllSprites
+        ldy     #$0000
+        sty     a:ABS16(wRainQueueHead)
+        sty     a:ABS16(wRainQueueTail)
+        sty     a:ABS16(wPuffQueueHead)
+        sty     a:ABS16(wPuffQueueTail)
+        sty     a:ABS16(wFlyAwayQueueHead)
+        sty     a:ABS16(wFlyAwayQueueTail)
+        jsr     ResetScrollShadows
+        jsr     ClearCloseUpBgMap
+        lda     #$00
+        ldx     #$7800
+        jsr     FillTilemapByte
+        ldy     #$0000
+        sty     z:UIDP(wVramWriteListLen)
+        sty     z:UIDP(wPaletteQueueLen)
+        stz     a:ABS16(wFollowYellowPending)
+        lda     #$17
+        sta     TM
+        stz     TS
+        stz     W12SEL
+        stz     W34SEL
+        stz     WOBJSEL
+        stz     TMW
+        stz     TSW
+        stz     CGADSUB
+        stz     MDMAEN
+        stz     HDMAEN
+        stz     M7SEL
+        lda     #$E0
+        sta     COLDATA
+        lda     #$FF
+        sta     z:UIDP(wYellowGfxFrame)
+        sta     z:UIDP(wYellowGfxFrameLoaded)
+        sta     z:UIDP(wSpiderGfxFrame)
+        sta     z:UIDP(wSpiderGfxFrameLoaded)
+        sta     z:UIDP(wSpiderGfxChunk)
+        stz     z:UIDP(wTickerSpeed)
+        stz     z:UIDP(wTickerDelay)
+        stz     a:ABS16(wPauseRequest)
+        lda     #$98
+        sta     z:UIDP(wCursorX)
+        lda     #$88
+        sta     z:UIDP(wCursorY)
+        lda     #$0F
+        sta     MOSAIC
+        rts
+
+; ----------------------------------------------------------------------------
+SetBgMapAddrs:
+        lda     #$30
+        sta     BG12NBA
+        lda     #$66
+        sta     BG34NBA
+        lda     #$70
+        sta     BG1SC
+        lda     #$74
+        sta     BG2SC
+        lda     #$78
+        sta     BG3SC
+        lda     #$7C
+        sta     BG4SC
+        rts
+
+; ----------------------------------------------------------------------------
+; spawn column of view icon actors ($32) at x=$18
+SpawnViewIconsColumn:  ldx     #$0018
+        ldy     #$0018
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$02
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0018
+        ldy     #$0028
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$04
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0018
+        ldy     #$0038
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$06
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0018
+        ldy     #$0048
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$08
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0018
+        ldy     #$0058
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$0A
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0018
+        ldy     #$0068
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$0C
+        sta     a:ACTOR_FRAME,x
+        lda     #ACTOR_KIND_MENU_HOTSPOTS
+        jsl     SpawnActor
+        rep     #$20
+        .a16
+        lda     #$9A92
+        sta     a:ACTOR_XFRAC,x
+        sep     #$20
+        .a8
+        lda     #$01
+        sta     a:ACTOR_DIR,x
+        lda     #$FF
+        sta     z:UIDP(wMenuSelection)
+        sta     z:UIDP(wMenuSelection+1)
+        rts
+
+; ----------------------------------------------------------------------------
+; spawn row of view icon actors ($32) at y=$10
+SpawnViewIconsRow:  ldx     #$0018
+        ldy     #$0010
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$02
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0028
+        ldy     #$0010
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$04
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0038
+        ldy     #$0010
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$06
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0048
+        ldy     #$0010
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$08
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0058
+        ldy     #$0010
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$0A
+        sta     a:ACTOR_FRAME,x
+        ldx     #$0068
+        ldy     #$0010
+        lda     #ACTOR_KIND_VIEW_ICON
+        jsl     SpawnActor
+        lda     #$0C
+        sta     a:ACTOR_FRAME,x
+        lda     #ACTOR_KIND_MENU_HOTSPOTS
+        jsl     SpawnActor
+        rep     #$20
+        .a16
+        lda     #$9AB0
+        sta     a:ACTOR_XFRAC,x
+        sep     #$20
+        .a8
+        lda     #$01
+        sta     a:ACTOR_DIR,x
+        lda     #$FF
+        sta     z:UIDP(wMenuSelection)
+        sta     z:UIDP(wMenuSelection+1)
+        rts
+
+; ----------------------------------------------------------------------------
