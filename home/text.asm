@@ -362,7 +362,7 @@ StatusBarJumpTable:  .addr   StatusBar_BlackEnergy
 StatusBar_BlackEnergy:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$1A01
-        ldy     #$9B4D
+        ldy     #.loword(TextStatusBar_Swatch)
         jsr     QueueText01
         lda     #$30
         sta     z:UIDP(wBarMax)
@@ -379,7 +379,7 @@ StatusBar_BlackEnergy:  lda     #$2C
 StatusBar_RedEnergy:  lda     #$20
         sta     z:UIDP(wTextAttr)
         ldx     #$1A15
-        ldy     #$9B4A
+        ldy     #.loword(TextStatusBar_AntIcon)
         jsr     QueueText01
         lda     #$30
         sta     z:UIDP(wBarMax)
@@ -419,7 +419,7 @@ StatusBar_BlackPopulation:  lda     #$2C
         lda     z:UIDP(wMulDivResult)
         jsr     QueueHexByte
         ldx     #$1902
-        ldy     #$9B4D
+        ldy     #.loword(TextStatusBar_Swatch)
         jsr     QueueText01
         rts
 
@@ -443,7 +443,7 @@ StatusBar_RedPopulation:  lda     #$2C
         lda     #$20
         sta     z:UIDP(wTextAttr)
         ldx     #$1919
-        ldy     #$9B4A
+        ldy     #.loword(TextStatusBar_AntIcon)
         jsr     QueueText01
         rts
 
@@ -458,12 +458,12 @@ StatusBar_YellowLives:  lda     #$2C
         jsr     QueueDecimalByte
         bra     @drawLabel
 @noLives:  ldx     #$1A0C
-        ldy     #$9B52
+        ldy     #.loword(TextStatusBar_NoLives)
         jsr     QueueText01
 @drawLabel:  lda     #$28
         sta     z:UIDP(wTextAttr)
         ldx     #$1A0A
-        ldy     #$9B4A
+        ldy     #.loword(TextStatusBar_AntIcon)
         jsr     QueueText01
         rts
 

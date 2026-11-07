@@ -208,7 +208,8 @@ YA_DropFood:
         ldx     a:ABS16(wYACarryProbeX)
         ldy     a:ABS16(wYACarryProbeY)
         jsl     Cell_GetOccupant
-        bpl     @next_dir
+        bpl     @next_dir               ; occupied ($FFFF = empty)
+; top up a pile that holds < 3 extra units, else start a pile on an open cell (or on terrain $38, ?)
         lda     a:ABS16(wYACarryLayer)
         ldx     a:ABS16(wYACarryProbeX)
         ldy     a:ABS16(wYACarryProbeY)

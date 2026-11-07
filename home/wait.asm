@@ -189,7 +189,7 @@ InitGameState:  lda     #$80
         lda     #$001C
         sta     f:wRandState+6
         lda     #$0182
-        sta     f:wRandStepArgA
+        sta     f:wRandOldest
         sep     #$20
         .a8
         ldx     #$0A00

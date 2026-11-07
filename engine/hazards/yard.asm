@@ -75,7 +75,7 @@ Hazards_YardTick:
         inc     a:ABS16(wYardTickCount2)
         rtl
 ; Bare rtl; called with A=0/1/2/6 on rain and mower state changes (removed notification).
-Stub_E514:
+Hazard_NotifyStub:
         rtl
 ; Outdoor only: counts wRainTimer; starts/stops rain (wRainActive, wRainInterval), popup $4A at 30 ticks
 ; left. When rain stops it reopens every recorded entrance (wBlack/RedEntranceXByRow) and its
@@ -111,7 +111,7 @@ Rain_Tick:
         sta     a:ABS16(wRainTimer)
         jsl     ::Bank02::Rain_Drop100
         lda     #$0000
-        jsl     Stub_E514
+        jsl     Hazard_NotifyStub
         lda     #$0000
         sta     a:ABS16(wRainTickTempRow)
 @entrance_loop:  lda     a:ABS16(wRainTickTempRow)
@@ -308,7 +308,7 @@ Mower_Tick:
         bne     @maybe_park
         stz     a:ABS16(wMowerDriveTimer)
         lda     #$0001
-        jsl     Stub_E514
+        jsl     Hazard_NotifyStub
         lda     #MOWER_TO_SHED
         sta     a:ABS16(wMowerState)
         jmp     @move
@@ -321,7 +321,7 @@ Mower_Tick:
         cmp     #GAMEMODE_TUTORIAL
         bne     @rain_check
 @park:  lda     #$0002
-        jsl     Stub_E514
+        jsl     Hazard_NotifyStub
         lda     #MOWER_PARKED
         sta     a:ABS16(wMowerState)
         jmp     @move
@@ -854,7 +854,7 @@ Mower_PickDir_TryDir_NoneFound:  lda     a:ABS16(wMowerPickDirArgX)
 @y_ok:  cmp     #$0001
         bcs     @random
         lda     #$0006
-        jsl     Stub_E514
+        jsl     Hazard_NotifyStub
         lda     #MOWER_RETURN
         sta     a:ABS16(wMowerState)
         lda     #$0002

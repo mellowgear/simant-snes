@@ -102,14 +102,14 @@ SpawnActor:
         xba
         lda     z:UIDP(wSpriteTile)
         tax
-        lda     Data01_F043,x
+        lda     SpriteFrameBanks,x
         sta     ACTOR_BANK,y
         rep     #$20
         .a16
         txa
         asl     a
         tax
-        lda     Data01_EF59,x
+        lda     SpriteFramePtrs,x
         sta     ACTOR_FRAMES,y
         sep     #$20
         .a8
@@ -142,7 +142,7 @@ ActorHandlerTable:
         .addr   ActorProc_0C_ButterflyShadowed ; $0C
         .addr   ActorProc_0D_UnusedBigFlyer ; $0D
         .addr   ActorProc_0E_UnusedCrawler ; $0E
-        .addr   ActorProc_0F_SurfaceCrawlerA ; $0F
+        .addr   ActorProc_0F_Beetle ; $0F
         .addr   ActorProc_10_Butterfly ; $10
         .addr   ActorProc_11_Hornet ; $11
         .addr   ActorProc_12_StinkBug ; $12

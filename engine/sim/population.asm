@@ -1,6 +1,9 @@
 ; engine/sim/population.asm -- population counts
 
-; Counts every live creature by kind (flags>>3) into $7F:E804[0..31].
+; CountKinds: census. Histograms every live creature in all three tables by flags>>3
+; (colony*16 + kind) into wKindCounts[32], plus the yellow ant, then falls through into
+; SumBlackPopulation / SumRedPopulation. Game over (wEndFlags, task halt) when a queen dies.
+; Out: wBlack*/wRed* group counts, wBlackQueens, wRedQueenAlive, wBlack/RedPopulation.
 CountKinds:
         pha
         stz     a:ABS16(wBlackEggs)
@@ -12,6 +15,7 @@ CountKinds_ClearLoop:  cpx     #$0040
         inx
         inx
         bra     CountKinds_ClearLoop
+; surface table
 CountKinds_ClearedCounts:  lda     a:ABS16(wSurfaceCount)
         sta     $01,s
 CountKinds_SurfaceLoop:  lda     $01,s
@@ -33,6 +37,7 @@ CountKinds_SurfaceLoop:  lda     $01,s
         tax
         inc     a:ABS16(wKindCounts),x
 CountKinds_NextSurface:  bra     CountKinds_SurfaceLoop
+; black nest table
 CountKinds_SurfaceDone:  lda     a:ABS16(wBlackNestCount)
         sta     $01,s
 CountKinds_BlackNestLoop:  lda     $01,s
@@ -54,6 +59,7 @@ CountKinds_BlackNestLoop:  lda     $01,s
         tax
         inc     a:ABS16(wKindCounts),x
 CountKinds_NextBlackNest:  bra     CountKinds_BlackNestLoop
+; red nest table
 CountKinds_BlackNestDone:  lda     a:ABS16(wRedNestCount)
         sta     $01,s
 CountKinds_RedNestLoop:  lda     $01,s
@@ -75,6 +81,7 @@ CountKinds_RedNestLoop:  lda     $01,s
         tax
         inc     a:ABS16(wKindCounts),x
 CountKinds_NextRedNest:  bra     CountKinds_RedNestLoop
+; the yellow ant counts too, as its own colony and kind (not when possessing (?))
 CountKinds_RedNestDone:  lda     z:SIMDP(wYellowPossessMode)
         bne     SumBlackPopulation
         lda     z:SIMDP(wYellowColony)
@@ -90,7 +97,8 @@ CountKinds_CountYellow:  lsr     a
         asl     a
         tax
         inc     a:ABS16(wKindCounts),x
-; Adds the kind counts up into the black population groups (eggs, workers, soldiers, breeders).
+; SumBlackPopulation: wKindCounts -> wBlackEggs (k0), wBlackWorkers (k1+k2+k3+k5),
+; wBlackSoldiers (k6+k7+k9), wBlackMales (k4), wBlackFemales (k8).
 SumBlackPopulation:  lda     a:ABS16(wKindCounts)
         sta     a:ABS16(wBlackEggs)
         lda     a:ABS16(wKindCounts+2)
@@ -111,6 +119,7 @@ SumBlackPopulation:  lda     a:ABS16(wKindCounts)
         sta     a:ABS16(wBlackMales)
         lda     a:ABS16(wKindCounts+$10)
         sta     a:ABS16(wBlackFemales)
+        ; black queen was alive and kind 12 is gone: set end flag $10 and halt the sim task forever
         lda     a:ABS16(wBlackQueens)
         beq     CountKinds_BlackQueenOK
         lda     a:ABS16(wKindCounts+$18)
@@ -125,6 +134,7 @@ SumBlackPopulation:  lda     a:ABS16(wKindCounts)
         lda     #$0002
 SumBlackPopulation_HaltBlackQueenDead:  sta     z:SIMDP(wSimTaskState)
         bra     SumBlackPopulation_HaltBlackQueenDead
+; queen fine: red groups (kinds +16)
 CountKinds_BlackQueenOK:  lda     a:ABS16(wKindCounts+$18)
         sta     a:ABS16(wBlackQueens)
         lda     a:ABS16(wKindCounts+$20)
@@ -147,12 +157,14 @@ CountKinds_BlackQueenOK:  lda     a:ABS16(wKindCounts+$18)
         sta     a:ABS16(wRedMales)
         lda     a:ABS16(wKindCounts+$30)
         sta     a:ABS16(wRedFemales)
+        ; red queen was alive and her head is gone
         lda     a:ABS16(wRedQueenAlive)
         beq     SumRedPopulation
         lda     a:ABS16(wRedQueenHeadCount)
         bne     SumRedPopulation
         lda     a:ABS16(wQueenDeathCheckSkip)
         bne     SumRedPopulation
+        ; scenario (GameMode 1): end flag $08, halt the sim task forever
         lda     z:SIMDP(wGameMode)
         cmp     #$0001
         bne     CountKinds_NotScenario
@@ -164,10 +176,13 @@ CountKinds_BlackQueenOK:  lda     a:ABS16(wKindCounts+$18)
         lda     #$0002
 SumBlackPopulation_HaltRedQueenDead:  sta     z:SIMDP(wSimTaskState)
         bra     SumBlackPopulation_HaltRedQueenDead
-CountKinds_NotScenario:  lda     a:ABS16(wSumBlackPopulationTemp0)
+; other modes: "Red Queen destroyed" if the level had red ants
+CountKinds_NotScenario:  lda     a:ABS16(wLevelRedAnts)
         beq     CountKinds_NoMessage
         lda     #MSG_RED_QUEEN_DESTROYED
         jsl     PostMessage
+; Full Game: if red holds only one cell and we are in section (6,6), reseed red
+; strength 20 in a random top-row cell x = 2-6 (?)
 CountKinds_NoMessage:  lda     a:ABS16(wRedCells)
         cmp     #$0001
         bne     CountKinds_NotSection66
@@ -185,11 +200,13 @@ CountKinds_NoMessage:  lda     a:ABS16(wRedCells)
         jsl     Index8x2
         lda     #$0014
         sta     a:ABS16(wRedStrengthGrid),x
+; this section's red strength is zeroed
 CountKinds_NotSection66:  ldx     a:ABS16(wCurSectionX)
         ldy     a:ABS16(wCurSectionY)
         jsl     Index8x2
         stz     a:ABS16(wRedStrengthGrid),x
-; Red twin of SumBlackPopulation; also copies the queen count (red_queen_alive).
+; SumRedPopulation: wRedQueenAlive = head count; populations = sum of the five groups
+; (eggs excluded). A red colony with no ants and no eggs has its energy zeroed.
 SumRedPopulation:  lda     a:ABS16(wRedQueenHeadCount)
         sta     a:ABS16(wRedQueenAlive)
         stz     a:ABS16(wBlackPopulation)
@@ -213,21 +230,27 @@ CountKinds_RedSumDone:  lda     a:ABS16(wRedPopulation)
         adc     a:ABS16(wRedEggs)
         bne     CountKinds_Done
         stz     a:ABS16(wRedColonyEnergy)
+; re-arm the queen-death checks
 CountKinds_Done:  stz     a:ABS16(wQueenDeathCheckSkip)
         ply
         rtl
-; CountKinds, then UpdateColonyStats.
+; CountPopulations: census (CountKinds) then the control-panel ratios (UpdateColonyStats).
 CountPopulations:
         jsl     CountKinds
         jsl     UpdateColonyStats
         rtl
-; Recomputes the colony totals from the population groups (skipped when $88 is 0).
+; UpdateColonyStats: refreshes the control-panel percentages from the census.
+; Caste auto ($88 != 0): $7E/$80/$82/$84 = 100 * workers/soldiers/males/females / total.
+; Behaviour auto (wBlackUseBehaviorTable): $8A/$8C/wNurseRatio = 100 * surface group
+; forage/dig/nurse / their sum. Note the UI names $8A wDiggerRatio and $8C wForagerRatio,
+; the reverse of the group names here; one of the two namings is wrong (?).
 UpdateColonyStats:
         pha
         lda     $88
         bne     UpdateColonyStats_HaveAnts
         jmp     UpdateColonyStats_Ratios
 
+; total = workers + soldiers + males + females
 UpdateColonyStats_HaveAnts:  lda     a:ABS16(wBlackWorkers)
         clc
         adc     a:ABS16(wBlackSoldiers)
@@ -236,6 +259,7 @@ UpdateColonyStats_HaveAnts:  lda     a:ABS16(wBlackWorkers)
         clc
         adc     a:ABS16(wBlackFemales)
         sta     $01,s
+        ; each caste: 100 * count / total
         lda     a:ABS16(wBlackWorkers)
         sta     a:ABS16(wMathA)
         lda     #$0064
@@ -243,7 +267,7 @@ UpdateColonyStats_HaveAnts:  lda     a:ABS16(wBlackWorkers)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)
@@ -257,7 +281,7 @@ UpdateColonyStats_HaveAnts:  lda     a:ABS16(wBlackWorkers)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)
@@ -271,7 +295,7 @@ UpdateColonyStats_HaveAnts:  lda     a:ABS16(wBlackWorkers)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)
@@ -285,7 +309,7 @@ UpdateColonyStats_HaveAnts:  lda     a:ABS16(wBlackWorkers)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)
@@ -296,6 +320,7 @@ UpdateColonyStats_Ratios:  lda     z:SIMDP(wBlackUseBehaviorTable)
         bne     UpdateColonyStats_UseTable
         jmp     UpdateColonyStats_Done
 
+; behaviour groups: 100 * group / (forage + dig + nurse)
 UpdateColonyStats_UseTable:  lda     a:ABS16(wBlackGroupForage)
         clc
         adc     a:ABS16(wBlackGroupDig)
@@ -309,7 +334,7 @@ UpdateColonyStats_UseTable:  lda     a:ABS16(wBlackGroupForage)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)
@@ -323,7 +348,7 @@ UpdateColonyStats_UseTable:  lda     a:ABS16(wBlackGroupForage)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)
@@ -337,7 +362,7 @@ UpdateColonyStats_UseTable:  lda     a:ABS16(wBlackGroupForage)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     $01,s
         sta     a:ABS16(wMathB)

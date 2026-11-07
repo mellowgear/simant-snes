@@ -394,7 +394,7 @@ PutSurfaceTerrainTile:  phx
         .a16
         asl     a
         tax
-        lda     Data01_ED7F,x
+        lda     SurfaceTerrainTiles,x
         cmp     #$23E6
         bne     @notBlankTile
         sep     #$20
@@ -480,7 +480,7 @@ PutOccupantTile:  phy
         asl     a
         phx
         tax
-        lda     Data01_EC7F,x
+        lda     OccupantTiles,x
         plx
         ora     z:UIDP(wScratch65)
         ply
@@ -693,7 +693,7 @@ PutNestTerrainTile:  phx
         .a16
         asl     a
         tax
-        lda     Data01_EE7F,x
+        lda     NestTerrainTiles,x
         cmp     #$2B82
         bne     @storeTile
         txa

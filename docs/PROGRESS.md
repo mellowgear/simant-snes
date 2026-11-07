@@ -1,0 +1,43 @@
+# Docs progress
+
+status: todo / headers / done
+
+- engine/sim/add.asm: done
+- engine/sim/bank02_fill.asm: done
+- engine/sim/colony.asm: done
+- engine/sim/compact.asm: done
+- engine/sim/fight.asm: done
+- engine/sim/find.asm: done
+- engine/sim/headings.asm: done
+- engine/sim/level_init.asm: done
+- engine/sim/math.asm: done
+- engine/sim/message.asm: done
+- engine/sim/nest_black.asm: done
+- engine/sim/nest_dig.asm: done
+- engine/sim/nest_nav.asm: done
+- engine/sim/nest_red.asm: done
+- engine/sim/next_state.asm: done
+- engine/sim/population.asm: done
+- engine/sim/rain.asm: done
+- engine/sim/steering.asm: done
+- engine/sim/surface_move.asm: done
+- engine/sim/surface.asm: done
+- engine/sim/thread.asm: done
+- engine/sim/tick.asm: done
+- engine/yellow_ant/carry.asm: done
+- engine/yellow_ant/cell_tests.asm: done
+- engine/yellow_ant/cells.asm: done
+- engine/yellow_ant/death.asm: done
+- engine/yellow_ant/fight.asm: done
+- engine/yellow_ant/menu.asm: done
+- engine/yellow_ant/pathfind.asm: done
+- engine/yellow_ant/red_leader.asm: done
+- engine/yellow_ant/tick.asm: done
+- engine/scent/scent.asm: done
+- engine/hazards/antlions.asm: done
+- engine/hazards/caterpillar.asm: done
+- engine/hazards/snails.asm: done
+- engine/hazards/spider.asm: done
+- engine/hazards/yard.asm: done
+- engine/fullgame/save.asm: done
+- engine/fullgame/sections.asm: done

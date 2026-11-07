@@ -2,6 +2,7 @@
 
 ; State-2 steering: climbs the own colony's trail (wBlackTrailScent / wRedTrailScent) over the 8 neighbour
 ; cells; edge -> inward heading; max 0 -> random walk; returns $FFFF when the current cell beats all.
+; In: wSteerAntX/Y/Heading, wSteerIsRed. Out: A = new heading 0-7.
 Steer_FollowFoodTrail:
         lda     a:ABS16(wSteerAntX)
         bne     Steer_FollowFoodTrail_NotLeftEdge
@@ -58,7 +59,7 @@ Steer_FollowFoodTrail_NotRightEdge:  lda     a:ABS16(wSteerAntY)
 
 Steer_FollowFoodTrail_Interior:  lda     a:ABS16(wSteerAntX)
         lsr     a
-        sta     a:ABS16(wSteerHomeArgA)
+        sta     a:ABS16(wSteerHalfX)
         tax
         lda     a:ABS16(wSteerAntY)
         lsr     a
@@ -81,7 +82,7 @@ Steer_FollowFoodTrail_BlackColony:  sep     #$20
         lda     a:ABS16(wBlackTrailScent),x
         rep     #$20
 Steer_FollowFoodTrail_StartScan:  .a16
-        sta     a:ABS16(wSteerFollowFoodTrailTemp0)
+        sta     a:ABS16(wSteerTrailHere)
         stz     a:ABS16(wSteerBestScent)
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
@@ -101,7 +102,7 @@ Steer_FollowFoodTrail_ScanLoop:  lda     a:ABS16(wSteerDirIndex)
         tay
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wSteerHomeArgA)
+        adc     a:ABS16(wSteerHalfX)
         and     #$003F
         sta     a:ABS16(wSteerScanX)
         tax
@@ -127,7 +128,7 @@ Steer_FollowFoodTrail_NotStronger:  inc     a:ABS16(wSteerDirIndex)
 Steer_FollowFoodTrail_ScanDone:  lda     a:ABS16(wSteerBestScent)
         beq     Steer_FollowFoodTrail_NoTrail
         bmi     Steer_FollowFoodTrail_NoTrail
-        cmp     a:ABS16(wSteerFollowFoodTrailTemp0)
+        cmp     a:ABS16(wSteerTrailHere)
         bcs     Steer_FollowFoodTrail_TurnTowardBest
         lda     #$FFFF
         bra     Steer_FollowFoodTrail_Done
@@ -144,10 +145,12 @@ Steer_FollowFoodTrail_NoTrail:  ldx     a:ABS16(wSteerAntHeading)
 Steer_FollowFoodTrail_Done:  rtl
 ; Go-home steering: EdgeBounce; 1/4 random; else climbs own nest scent (wBlackNestScent / wRedNestScent),
 ; or, if the cell is 0, heads for wBlack/RedNestEntranceX/Y via DirToTarget (3/4 of the time).
+; In: wSteerAntX/Y/Heading/Flags (colony bit picks the layer). Out: A = new heading.
+; The scent scan uses the 64x32 grid (x/2, y/2).
 Steer_Home:
         lda     a:ABS16(wSteerAntX)
         lsr     a
-        sta     a:ABS16(wSteerHomeArgA)
+        sta     a:ABS16(wSteerHalfX)
         lda     a:ABS16(wSteerAntY)
         lsr     a
         sta     a:ABS16(wSteerHalfY)
@@ -176,7 +179,7 @@ Steer_Home_NoEdge:  lda     #$0004
         bne     Steer_Home_FollowScent
         jmp     Steer_Home_NoScent
 
-Steer_Home_FollowScent:  ldx     a:ABS16(wSteerHomeArgA)
+Steer_Home_FollowScent:  ldx     a:ABS16(wSteerHalfX)
         ldy     a:ABS16(wSteerHalfY)
         jsl     MapIndex64
         lda     a:ABS16(wSteerIsRed)
@@ -194,7 +197,7 @@ Steer_Home_BlackColony:  lda     #$0000
         lda     a:ABS16(wBlackNestScent),x
         rep     #$20
 Steer_Home_HaveScent:  .a16
-        sta     a:ABS16(wSteerHomeTemp0)
+        sta     a:ABS16(wSteerHomeValue)
         cmp     #$0000
         bne     Steer_Home_StartScan
         jmp     Steer_Home_NoScent
@@ -215,7 +218,7 @@ Steer_Home_ScanLoop:  lda     a:ABS16(wSteerDirIndex)
         tay
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wSteerHomeArgA)
+        adc     a:ABS16(wSteerHalfX)
         and     #$003F
         sta     a:ABS16(wSteerScanX)
         tax
@@ -263,7 +266,7 @@ Steer_Home_NoScent:  lda     a:ABS16(wSteerIsRed)
         lda     a:ABS16(wRedNestEntranceY)
         sta     a:ABS16(wDirToY)
         jsl     DirToTarget
-        sta     a:ABS16(wSteerHomeTemp0)
+        sta     a:ABS16(wSteerHomeValue)
         cmp     #$0000
         beq     Steer_Home_TurnRandom
         lda     f:LOWRAM(wFrameCounter)
@@ -271,7 +274,7 @@ Steer_Home_NoScent:  lda     a:ABS16(wSteerIsRed)
         and     #$0003
         beq     Steer_Home_TurnRandom
         ldx     a:ABS16(wSteerAntHeading)
-        ldy     a:ABS16(wSteerHomeTemp0)
+        ldy     a:ABS16(wSteerHomeValue)
         dey
         bra     Steer_Home_TurnRed
 Steer_Home_TurnRandom:  ldx     a:ABS16(wSteerAntHeading)
@@ -290,7 +293,7 @@ Steer_Home_BlackEntrance:  lda     a:ABS16(wSteerAntX)
         lda     a:ABS16(wBlackNestEntranceY)
         sta     a:ABS16(wDirToY)
         jsl     DirToTarget
-        sta     a:ABS16(wSteerHomeTemp0)
+        sta     a:ABS16(wSteerHomeValue)
         cmp     #$0000
         beq     Steer_Home_TurnRandomB
         lda     f:LOWRAM(wFrameCounter)
@@ -298,7 +301,7 @@ Steer_Home_BlackEntrance:  lda     a:ABS16(wSteerAntX)
         and     #$0003
         beq     Steer_Home_TurnRandom
         ldx     a:ABS16(wSteerAntHeading)
-        ldy     a:ABS16(wSteerHomeTemp0)
+        ldy     a:ABS16(wSteerHomeValue)
         dey
         bra     Steer_Home_TurnBlack
 Steer_Home_TurnRandomB:  ldx     a:ABS16(wSteerAntHeading)
@@ -332,7 +335,7 @@ Steer_Command_Black:
         stx     a:ABS16(wSteerCommandBlackArgX)
         sty     a:ABS16(wSteerCommandBlackArgY)
         jsl     EdgeBounce
-        sta     a:ABS16(wNestBCheckBehindArgA)
+        sta     a:ABS16(wNestCheckBehindArgA)
         cmp     #$0000
         beq     Steer_Command_Black_NoEdge
         dec     a
@@ -364,7 +367,7 @@ Steer_Command_Black_YellowLayer1:  lda     a:ABS16(wSpiderNearYellow)
         lsr     a
         sta     a:ABS16(wDirToY)
         jsl     DirToTarget
-        sta     a:ABS16(wNestBCheckBehindArgA)
+        sta     a:ABS16(wNestCheckBehindArgA)
         jmp     Steer_Command_Black_TurnToHeading
 
 Steer_Command_Black_NotEE64Mode1:  lda     a:ABS16(wSteerCommandBlackArgX)
@@ -376,7 +379,7 @@ Steer_Command_Black_NotEE64Mode1:  lda     a:ABS16(wSteerCommandBlackArgX)
         lda     a:ABS16(wBlackRallyY)
         sta     a:ABS16(wDirToY)
         jsl     DistSq
-        sta     a:ABS16(wNestBCheckBehindX)
+        sta     a:ABS16(wNestCheckBehindX)
         lda     a:ABS16(wBlackRecruitTally)
         lsr     a
         cmp     f:$01
@@ -395,7 +398,7 @@ Steer_Command_Black_RandomHeading:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0007
         inc     a
-Steer_Command_Black_SetHeading:  sta     a:ABS16(wNestBCheckBehindArgA)
+Steer_Command_Black_SetHeading:  sta     a:ABS16(wNestCheckBehindArgA)
         bra     Steer_Command_Black_TurnToHeading
 Steer_Command_Black_NotLayer1:  cmp     #$0002
         bne     Steer_Command_Black_NotLayer2
@@ -420,10 +423,10 @@ Steer_Command_Black_NotLayer2:  cmp     #$0003
         sta     a:ABS16(wSteerAntFlags)
         jsl     Steer_Home
         bra     Steer_Command_Black_Done
-Steer_Command_Black_TurnToHeading:  lda     a:ABS16(wNestBCheckBehindArgA)
+Steer_Command_Black_TurnToHeading:  lda     a:ABS16(wNestCheckBehindArgA)
         beq     Steer_Command_Black_KeepHeading
         ldx     a:ABS16(wSteerCommandBlackArgA)
-        ldy     a:ABS16(wNestBCheckBehindArgA)
+        ldy     a:ABS16(wNestCheckBehindArgA)
         dey
         jsl     TurnToward
         bra     Steer_Command_Black_Done
@@ -435,14 +438,14 @@ Steer_Command_Red:
         stx     a:ABS16(wSteerCommandBlackArgX)
         sty     a:ABS16(wSteerCommandBlackArgY)
         jsl     EdgeBounce
-        sta     a:ABS16(wNestBCheckBehindArgA)
+        sta     a:ABS16(wNestCheckBehindArgA)
         cmp     #$0000
         beq     Steer_Command_Red_NoEdge
         dec     a
         and     #$0007
         jmp     Steer_Command_Red_Done
 
-Steer_Command_Red_NoEdge:  lda     a:ABS16(wSteerCommandRedTemp0)
+Steer_Command_Red_NoEdge:  lda     a:ABS16(wSteerRedLeaderFlag)
         cmp     #$0001
         bne     Steer_Command_Red_NotMode1
         lda     a:ABS16(wSteerCommandBlackArgX)
@@ -454,7 +457,7 @@ Steer_Command_Red_NoEdge:  lda     a:ABS16(wSteerCommandRedTemp0)
         lda     a:ABS16(wRedLeaderY)
         sta     a:ABS16(wDirToY)
         jsl     DistSq
-        sta     a:ABS16(wNestBCheckBehindX)
+        sta     a:ABS16(wNestCheckBehindX)
         lda     a:ABS16(wRedRecruitTally)
         lsr     a
         cmp     f:$01
@@ -473,7 +476,7 @@ Steer_Command_Red_RandomHeading:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0007
         inc     a
-Steer_Command_Red_SetHeading:  sta     a:ABS16(wNestBCheckBehindArgA)
+Steer_Command_Red_SetHeading:  sta     a:ABS16(wNestCheckBehindArgA)
         bra     Steer_Command_Red_TurnToHeading
 Steer_Command_Red_NotMode1:  cmp     #$0002
         bne     Steer_Command_Red_NotMode2
@@ -498,10 +501,10 @@ Steer_Command_Red_NotMode2:  cmp     #$0003
         sta     a:ABS16(wSteerAntFlags)
         jsl     Steer_Home
         bra     Steer_Command_Red_Done
-Steer_Command_Red_TurnToHeading:  lda     a:ABS16(wNestBCheckBehindArgA)
+Steer_Command_Red_TurnToHeading:  lda     a:ABS16(wNestCheckBehindArgA)
         beq     Steer_Command_Red_KeepHeading
         ldx     a:ABS16(wSteerCommandBlackArgA)
-        ldy     a:ABS16(wNestBCheckBehindArgA)
+        ldy     a:ABS16(wNestCheckBehindArgA)
         dey
         jsl     TurnToward
         bra     Steer_Command_Red_Done
@@ -571,8 +574,8 @@ TurnToward:
         lda     f:TurnTowardTab,x
         ply
         rtl
-; 8x8 turn table for TurnToward. The sim tick follows: wSimTick++, periodic scheduler (scent decay,
-; compaction, populations), hazard ticks (rain, antlions, spider, caterpillar, yard), then the 3 sweeps.
+; 8x8 turn table for TurnToward, row = current heading, column = desired: one 45-degree step
+; toward it; an exactly opposite target turns one step (row 0 picks 7, row 4 picks 3).
 TurnTowardTab:
         .word   $0000, $0001, $0001, $0001, $0007, $0007, $0007, $0007
         .word   $0000, $0001, $0002, $0002, $0002, $0002, $0000, $0000

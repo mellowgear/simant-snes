@@ -61,6 +61,7 @@ NestB_DigCell:
         bne     NestB_DigCell_Soil
         jmp     NestB_DigCell_UpdateTiles
 
+        ; soil -> open tunnel $00; add it to the dug count and sums, recompute the centroid
 NestB_DigCell_Soil:  sep     #$20
         .a8
         lda     #$00
@@ -97,10 +98,12 @@ NestB_DigCell_SumYDone:  lda     a:ABS16(wBlackDugCells)
         jsl     Div32by16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wBlackDugCentroidY)
+        ; breakthrough: red nest > 100 cells, deep (y > $35), 1 in 64 -> both nests get
         lda     a:ABS16(wRedDugCells)
         cmp     #$0064
         beq     NestB_DigCell_UpdateTiles
         bcc     NestB_DigCell_UpdateTiles
+        ; tile $14 here (a shared tunnel; red diggers on it cross into the black nest)
         lda     #$0040
         jsl     Rand
         bne     NestB_DigCell_UpdateTiles
@@ -134,6 +137,7 @@ NestB_DigCell_SumYDone:  lda     a:ABS16(wBlackDugCells)
         lda     #$14
         sta     a:ABS16(wRedNestTerrain),x
         rep     #$20
+        ; re-tile the 4 neighbours and refresh the exit gradient
 NestB_DigCell_UpdateTiles:  .a16
         lda     $03,s
         tax
@@ -249,13 +253,14 @@ NestC_DigCell_UpdateTiles:  lda     $03,s
         ply
         ply
         rtl
-; Tests whether the nest tile ahead (wBlackNestTerrain / wRedNestTerrain) can be dug (soil $20-$2E via
-; IsSoilTile); the digging code after it steps the tile and updates the exit gradient.
+; X,Y = black-nest cell: digs it only if the cells above and below are soil (rows <= 2 skip the
+; above test) and 1 <= x <= 62, so tunnels stay one tile tall. Updates the dug sums/centroid,
+; neighbours and exit gradient. A = 1 if dug, else 0.
 Nest_CanDig:
         phx
         phy
         cpy     #$003F
-        bcs     Nest_CanDig_BelowSolid
+        bcs     Nest_CanDig_BelowIsSoil
         iny
         jsl     MapIndex64
         lda     #$0000
@@ -266,14 +271,14 @@ Nest_CanDig:
         .a16
         jsl     IsSoilTile
         cmp     #$0000
-        bne     Nest_CanDig_BelowSolid
+        bne     Nest_CanDig_BelowIsSoil
         lda     #$0000
         jmp     Nest_CanDig_Done
 
-Nest_CanDig_BelowSolid:  lda     $01,s
+Nest_CanDig_BelowIsSoil:  lda     $01,s
         cmp     #$0002
-        beq     Nest_CanDig_AboveSolid
-        bcc     Nest_CanDig_AboveSolid
+        beq     Nest_CanDig_AboveIsSoil
+        bcc     Nest_CanDig_AboveIsSoil
         dec     a
         tay
         lda     $03,s
@@ -287,11 +292,11 @@ Nest_CanDig_BelowSolid:  lda     $01,s
         .a16
         jsl     IsSoilTile
         cmp     #$0000
-        bne     Nest_CanDig_AboveSolid
+        bne     Nest_CanDig_AboveIsSoil
         lda     #$0000
         jmp     Nest_CanDig_Done
 
-Nest_CanDig_AboveSolid:  lda     $03,s
+Nest_CanDig_AboveIsSoil:  lda     $03,s
         beq     Nest_CanDig_AtSideEdge
         cmp     #$003E
         beq     Nest_CanDig_XInRange
@@ -299,6 +304,7 @@ Nest_CanDig_AboveSolid:  lda     $03,s
 Nest_CanDig_AtSideEdge:  lda     #$0000
         jmp     Nest_CanDig_Done
 
+        ; dig: row 0 opens a surface entrance ($18), deeper rows a random tunnel tile 0-7
 Nest_CanDig_XInRange:  lda     $03,s
         tax
         lda     $01,s
@@ -314,14 +320,14 @@ Nest_CanDig_XInRange:  lda     $03,s
         .a16
         lda     $03,s
         jsl     Surf_OpenBlackEntrance
-        bra     Nest_CanDig_HaveSoil
+        bra     Nest_CanDig_Dug
 Nest_CanDig_NotEntranceRow:  lda     #$0008
         jsl     Rand
         sep     #$20
         .a8
         sta     a:ABS16(wBlackNestTerrain),x
         rep     #$20
-Nest_CanDig_HaveSoil:  .a16
+Nest_CanDig_Dug:  .a16
         inc     a:ABS16(wBlackDugCells)
         lda     a:ABS16(wBlackDugSumX)
         clc
@@ -393,7 +399,7 @@ NestC_CanDig:
         phx
         phy
         cpy     #$003F
-        bcs     NestC_CanDig_BelowSolid
+        bcs     NestC_CanDig_BelowIsSoil
         iny
         jsl     MapIndex64
         lda     #$0000
@@ -404,14 +410,14 @@ NestC_CanDig:
         .a16
         jsl     IsSoilTile
         cmp     #$0000
-        bne     NestC_CanDig_BelowSolid
+        bne     NestC_CanDig_BelowIsSoil
         lda     #$0000
         jmp     NestC_CanDig_Done
 
-NestC_CanDig_BelowSolid:  lda     $01,s
+NestC_CanDig_BelowIsSoil:  lda     $01,s
         cmp     #$0002
-        beq     NestC_CanDig_AboveSolid
-        bcc     NestC_CanDig_AboveSolid
+        beq     NestC_CanDig_AboveIsSoil
+        bcc     NestC_CanDig_AboveIsSoil
         dec     a
         tay
         lda     $03,s
@@ -425,11 +431,11 @@ NestC_CanDig_BelowSolid:  lda     $01,s
         .a16
         jsl     IsSoilTile
         cmp     #$0000
-        bne     NestC_CanDig_AboveSolid
+        bne     NestC_CanDig_AboveIsSoil
         lda     #$0000
         jmp     NestC_CanDig_Done
 
-NestC_CanDig_AboveSolid:  lda     $03,s
+NestC_CanDig_AboveIsSoil:  lda     $03,s
         bne     NestC_CanDig_NotLeftEdge
         lda     #$0000
         jmp     NestC_CanDig_Done
@@ -455,14 +461,14 @@ NestC_CanDig_XInRange:  lda     $03,s
         .a16
         lda     $03,s
         jsl     Surf_OpenRedEntrance
-        bra     NestC_CanDig_HaveSoil
+        bra     NestC_CanDig_Dug
 NestC_CanDig_NotEntranceRow:  lda     #$0008
         jsl     Rand
         sep     #$20
         .a8
         sta     a:ABS16(wRedNestTerrain),x
         rep     #$20
-NestC_CanDig_HaveSoil:  .a16
+NestC_CanDig_Dug:  .a16
         inc     a:ABS16(wRedDugCells)
         lda     a:ABS16(wRedDugSumX)
         clc

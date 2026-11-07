@@ -626,11 +626,11 @@ NmiVramJob20:  lda     #$90
         .a16
         lda     NmiPaletteOffsetTable,y
         clc
-        adc     #$9800
+        adc     #.loword(HousePalette+$200)
         tay
         sep     #$20
         .a8
-        lda     #$07
+        lda     #^HousePalette
         ldx     #$0020
         jsr     DmaPalette
         stz     z:UIDP(wNmiVramJob)

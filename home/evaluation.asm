@@ -60,8 +60,8 @@ GM_Status_Init:  jsr     DisableNmi
         lda     #$00
         ldx     #$7800
         jsr     FillTilemapByte
-        lda     #$07
-        ldy     #$9000
+        lda     #^MenuPalette
+        ldy     #.loword(MenuPalette)
         jsr     DmaPalette512
         lda     #$12
         jsl     f:PlayMusic
@@ -270,20 +270,20 @@ GM_Evaluation_Init:  jsr     DisableNmi
         jsl     SpawnActor
         rep     #$20
         .a16
-        lda     #$9B7A
+        lda     #.loword(EvalMenuHotspots)
         sta     a:ACTOR_XFRAC,x
         sep     #$20
         .a8
-        lda     #$01
+        lda     #^EvalMenuHotspots
         sta     a:ACTOR_DIR,x
-        lda     #$07
-        ldy     #$9400
+        lda     #^EvalMenuPalette
+        ldy     #.loword(EvalMenuPalette)
         jsr     DmaPalette512
         jsr     EnableNmi
         lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$1501
-        ldy     #$9B74
+        ldy     #.loword(TextEvalBox)
         lda     #$1E
         jsr     OpenTextBox
         lda     #$0B
@@ -300,7 +300,7 @@ GM_Evaluation_Init:  jsr     DisableNmi
         lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$1D01
-        ldy     #$9B73
+        ldy     #.loword(TextEvalMenuBar)
         lda     #$1E
         jsr     OpenTextBox
         jsr     FadeInMosaic

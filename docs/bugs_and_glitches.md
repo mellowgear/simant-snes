@@ -39,8 +39,11 @@ or a counter), indexed by X. The code runs with the data bank set to `$7F`.
 - [Cell_IsPassable returns a stale answer on the surface](#cell_ispassable-returns-a-stale-answer-on-the-surface)
 - [The spider's reverse step checks a stale look-ahead](#the-spiders-reverse-step-checks-a-stale-look-ahead)
 - [The mower's rectangle misses spiders on its far edges](#the-mowers-rectangle-misses-spiders-on-its-far-edges)
+- [Black diggers never check the cell they dig into](#black-diggers-never-check-the-cell-they-dig-into)
+- [Red dead-end workers write a state into the wrong slot](#red-dead-end-workers-write-a-state-into-the-wrong-slot)
 - [Unused and dead code](#unused-and-dead-code)
 - [Where the manual is wrong](#where-the-manual-is-wrong)
+- [Sim core](#sim-core)
 
 
 ## Trail follower clears creature 0's scent budget instead of its own
@@ -352,6 +355,22 @@ the layer is 2 (black) or 3 (red), never 0, so it always reads `wRedNestTerrain`
 inclusive) but the spider with `bcs skip` only, so a spider on the right or bottom edge survives.
 **Possible fix (not applied):** `beq` before the spider's `bcs`.
 
+## Black diggers never check the cell they dig into
+
+**Verified (code).** `NestSt4_Dig_NotSoil` clears its own occupancy cell and then re-reads that same cell
+(X is still `wNestDigCellIndex`) for the "red or yellow ant ahead" test. It always reads 0, so the
+`Nest_CheckBlocked` fight never runs and the digger overwrites whatever occupies the target cell.
+The red twin and `NestSt_Default` load the target index first.
+**Possible fix (not applied):** `ldx wNestDigTargetIndex` before the re-read.
+
+## Red dead-end workers write a state into the wrong slot
+
+**Verified (code).** In `NestCSt_Default`, a worker or soldier (kind 2/6) that hits a wall sets
+`wRedNestState,x = NEST_ST_DIG`, but X still holds `wNestStDefaultCellIndex` (0-4095), not the slot. Some other
+creature's state (or a byte past the table) becomes 4, and this worker keeps its state.
+Kinds 5/9 reach that store via `NestCSt_Default_Excited`, which loads the slot first.
+**Possible fix (not applied):** `ldx wSweepIndex` at `NestCSt_Default_WorkerDigs`.
+
 ## Unused and dead code
 
 Not bugs in play, but code the shipped game can never run (**reported**):
@@ -407,3 +426,53 @@ The code disagrees with the instruction booklet (**reported**):
 opens adds MARRIGE (sic), FULL END, SCENARIO END, GAME OVER and SOUND. MARRIGE (from the Japanese for "nuptial flight") plays the scenario-won mating-flight cutscene (modes $30-$35).
 It then goes to the scenario select (mode $17); with no scenario set up that falls through to `GM_BuildMap` ($1A),
 which shows a black screen. Normal play never gets there.
+
+## Sim core
+
+**Red never picks its hunger row.** **Verified (code).** `RedColonyTick` (`$02:A0F9`) loads the red energy
+for the "< 50" test but has no `cmp #$32`; the carry is still set from the `cmp #$1E` just before, so the
+`bcs` is always taken and behaviour row 4 is never chosen for hunger (black's twin has the `cmp`).
+
+```asm
+RedColonyTick_NotStarving:  lda wRedColonyEnergy
+	bcs RedColonyTick_NotHungry    ; bug: no cmp #$0032
+```
+
+**Possible fix (not applied):** add `cmp #$0032` before the `bcs`.
+
+**Ants leaving a full surface table overwrite another array.** **Verified (code).** `Surf_AddBeside`
+(`$02:8404`) writes the new creature at index `wSurfaceCount` before checking the count. `Surface_Add` lets
+the count reach 1000, so a nest exit at that point writes `wSurfaceX+1000` = `wSurfaceY[0]` and so on: creature 0's
+y, state, flags and aux get the new ant's fields. At 999 the creature is written but not counted.
+**Possible fix (not applied):** compact and test the count before the writes.
+
+**A fight against a ghost cell deletes the attacker.** **Verified (code).** `StartFight` (`$02:C11A`) frees the
+attacker's slot first, then looks for the defender with `FindSurfCreatureAt`. When the occupancy byte has no
+creature behind it (the mower's ghosts, above), nothing is found and the attacker is simply gone.
+
+**The fight winner vanishes from the occupancy map.** **Verified (code).** When a fight cloud resolves,
+`St10_Fight` restores the winner in the cloud's cell and then calls `PlaceCorpse` at the same cell, which ends
+with `stz` on that SurfOcc byte. Until the winner moves, others see the cell as empty and can step onto it.
+
+**Corpses eat food.** **Verified (code).** `PlaceCorpse` (`$02:C379`) writes the corpse tile over anything but
+an entrance, food piles included, without lowering `wSurfaceFood`; the food count then stays too high and the
+food refill in `ColonyEnergyTick` comes later than it should. A recycled old corpse becomes ground `$00`, not
+the map's original tile.
+
+**Notes (not bugs):** `PostMessage` keeps only the newest pending non-`$6x` message (it overwrites everything
+queued after the last `$6x` entry), so two popups in one UI frame show only the second. `Rain_Tick` rolls
+`Rand(50)` and ignores the result.
+
+## Yellow ant
+
+- **Drain period above 63 is capped (Verified (code)).** `YA_Tick_Normal` drains when `wYellowDrainCounter & $3F` is 0,
+  so any `wYellowDrainPeriod` > 63 still drains every 64 ticks.
+- **Fight outcome by kind compare (?).** `FightYellowAnt` scores a win when the winner's kind equals `wYellowKind`;
+  a lost fight against an opponent whose flags byte equals the yellow's kind would count as a win. Kill counters
+  also assume the yellow is black (wins always bump `wRedKilled`).
+
+## Full Game
+
+**`wYardSectionCellsLast` only keeps the red count.** **Verified (code).** `Yard_SectionSim` stores
+`wBlackCells` and then `wRedCells` to the same word; the first test after it is dead (every path reaches the
+store).

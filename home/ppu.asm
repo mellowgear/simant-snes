@@ -108,11 +108,11 @@ SpawnViewIconsColumn:  ldx     #$0018
         jsl     SpawnActor
         rep     #$20
         .a16
-        lda     #$9A92
+        lda     #.loword(ViewIconColumnHotspots)
         sta     a:ACTOR_XFRAC,x
         sep     #$20
         .a8
-        lda     #$01
+        lda     #^ViewIconColumnHotspots
         sta     a:ACTOR_DIR,x
         lda     #$FF
         sta     z:UIDP(wMenuSelection)
@@ -161,11 +161,11 @@ SpawnViewIconsRow:  ldx     #$0018
         jsl     SpawnActor
         rep     #$20
         .a16
-        lda     #$9AB0
+        lda     #.loword(ViewIconRowHotspots)
         sta     a:ACTOR_XFRAC,x
         sep     #$20
         .a8
-        lda     #$01
+        lda     #^ViewIconRowHotspots
         sta     a:ACTOR_DIR,x
         lda     #$FF
         sta     z:UIDP(wMenuSelection)

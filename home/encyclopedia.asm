@@ -37,11 +37,11 @@ GM_Encyclopedia_Init:  jsr     DisableNmi
         jsl     SpawnActor
         rep     #$20
         .a16
-        lda     #$89C5
+        lda     #.loword(EncyclopediaHotspots)
         sta     a:ACTOR_XFRAC,x
         sep     #$20
         .a8
-        lda     #$01
+        lda     #^EncyclopediaHotspots
         sta     a:ACTOR_DIR,x
         lda     #$FF
         sta     z:UIDP(wMenuSelection)
@@ -87,8 +87,8 @@ GM_Encyclopedia_Init:  jsr     DisableNmi
         .a8
         ldx     #$7400
         jsr     FillTilemapWord
-        lda     #$07
-        ldy     #$9B80
+        lda     #^EncyclopediaPalette
+        ldy     #.loword(EncyclopediaPalette)
         jsr     DmaPalette512
         lda     #$0A
         jsl     f:PlayMusic

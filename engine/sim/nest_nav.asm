@@ -26,6 +26,7 @@ TakeFood:
         rep     #$20
         .a16
         bra     TakeFood_Taken
+        ; (the block after this bra is unreachable: an older pile encoding)
 TakeFood_NotLastUnit:  sep     #$20
         .a8
         dec     a:ABS16(wSurfaceTerrain),x
@@ -112,6 +113,7 @@ Queen_LayEgg:
         tax
         lda     $03,s
         tay
+        ; carve the cell, add an egg (state 8) with flags A, mark the cell
         jsl     NestB_DigCell
         lda     $05,s
         sta     a:ABS16(wNestAddX)
@@ -300,6 +302,7 @@ Nest_FindDir:
         clc
         adc     #$0003
         jmp     Nest_FindDir_Done
+        ; scan 8 neighbours for the highest gradient, skipping the way back; returns heading+1
 Nest_FindDir_Scan:  lda     a:ABS16(wNestFindDirArgA)
         eor     #$0004
         sta     a:ABS16(wNestFindDirTempBackHeading)
@@ -374,6 +377,7 @@ NestC_FindDir:
         lda     #$0001
         jmp     NestC_FindDir_Done
 
+        ; not the exit: 3 or 7 (east or west, as heading+1)
 NestC_FindDir_RandomDir:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0001
@@ -598,6 +602,8 @@ NestC_FollowGradient_NextHeading:  inc     a:ABS16(wNestFindDirTempHeading)
 
 NestC_FollowGradient_ScanDone:  lda     a:ABS16(wNestFindDirTempBestDir)
         rtl
+; A = layer, X,Y = tile: if that layer is the one on screen (wOverviewKind) and the 16px tile is
+; inside the 256x192 view (scroll at $0105/$0107), queues (x,y) in the 16-entry ring at $0BC0 (index $9F).
 QueueTileRedraw:
         sep     #$20
         .a8

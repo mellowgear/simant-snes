@@ -21,10 +21,10 @@ Sim_ResetLevelState:
         lda     #$FFFF
         sta     $5A
         stz     a:ABS16(wBlackEnergyDrainOff)
-        stz     a:ABS16(wBlackFoodTimer)
-        stz     a:ABS16(wRedFoodTimer)
-        lda     a:ABS16(wColonyEnergyTickTemp1)
-        sta     a:ABS16(wColonyEnergyTickTemp0)
+        stz     a:ABS16(wBlackMealCounter)
+        stz     a:ABS16(wRedMealCounter)
+        lda     a:ABS16(wLevelFoodRefillFloor)
+        sta     a:ABS16(wFoodRefillFloor)
         stz     a:ABS16(wRainActive)
         lda     a:ABS16(wRainInterval)
         sta     a:ABS16(wRainTimer)
@@ -40,12 +40,12 @@ Sim_ResetLevelState:
         clc
         adc     a:ABS16(wLevelBlackAnts)
         sta     a:ABS16(wLevelBlackAnts)
-        lda     a:ABS16(wSumBlackPopulationTemp0)
+        lda     a:ABS16(wLevelRedAnts)
         lsr     a
         lsr     a
         clc
-        adc     a:ABS16(wSumBlackPopulationTemp0)
-        sta     a:ABS16(wSumBlackPopulationTemp0)
+        adc     a:ABS16(wLevelRedAnts)
+        sta     a:ABS16(wLevelRedAnts)
         sep     #$20
         .a8
         ldx     #$0000
@@ -98,22 +98,26 @@ Sim_ResetLevelState:
         inx
         inx
         bra     @scent_loop
+; Ants are first written straight into SurfOcc; Surface_RebuildFromMap turns them into creatures.
+; x = Rand_Min2(128) (biased to the black left side), y = Rand(64). Kind by Rand(16): below 7-12
+; worker $10, below 14-15 soldier $30, else breeder $20 or $40; heading Rand(8). A pick on
+; terrain >= $50 is simply lost; an occupied cell is retried (up to 50 retries in all).
 @place_black_ants:  lda     #$0000
-        sta     a:ABS16(wSimResetLevelStateTempCollisions)
+        sta     a:ABS16(wLevelInitCollisions)
         lda     #$0006
         jsl     ::Bank02::Rand
         adc     #$0007
-        sta     a:ABS16(wSimResetLevelStateTempKind1Max)
+        sta     a:ABS16(wLevelInitKind1Max)
         lda     #$0002
         jsl     ::Bank02::Rand
         adc     #$000E
-        sta     a:ABS16(wSimResetLevelStateTempKind2Max)
+        sta     a:ABS16(wLevelInitKind2Max)
         lda     a:ABS16(wLevelBlackAnts)
-        sta     a:ABS16(wSimResetLevelStateTempAntsLeft)
-@black_loop:  lda     a:ABS16(wSimResetLevelStateTempAntsLeft)
+        sta     a:ABS16(wLevelInitAntsLeft)
+@black_loop:  lda     a:ABS16(wLevelInitAntsLeft)
         beq     @place_red_ants
         dec     a
-        sta     a:ABS16(wSimResetLevelStateTempAntsLeft)
+        sta     a:ABS16(wLevelInitAntsLeft)
         lda     #$0080
         jsl     ::Bank02::Rand_Min2
         tax
@@ -135,19 +139,19 @@ Sim_ResetLevelState:
         rep     #$20
         .a16
         beq     @black_cell_free
-        inc     a:ABS16(wSimResetLevelStateTempCollisions)
-        lda     a:ABS16(wSimResetLevelStateTempCollisions)
+        inc     a:ABS16(wLevelInitCollisions)
+        lda     a:ABS16(wLevelInitCollisions)
         cmp     #$0032
         bcs     @black_next
-        inc     a:ABS16(wSimResetLevelStateTempAntsLeft)
+        inc     a:ABS16(wLevelInitAntsLeft)
 @black_next:  bra     @black_try_again
 @black_cell_free:  lda     #$0010
         jsl     ::Bank02::Rand
-        cmp     a:ABS16(wSimResetLevelStateTempKind1Max)
+        cmp     a:ABS16(wLevelInitKind1Max)
         bcs     @black_kind2
         lda     #$0010
         bra     @black_store
-@black_kind2:  cmp     a:ABS16(wSimResetLevelStateTempKind2Max)
+@black_kind2:  cmp     a:ABS16(wLevelInitKind2Max)
         bcs     @black_kind3
         lda     #$0030
         bra     @black_store
@@ -169,30 +173,30 @@ Sim_ResetLevelState:
 
 ; ----------------------------------------------------------------------------
 @place_red_ants:  lda     #$0000
-        sta     a:ABS16(wSimResetLevelStateTempCollisions)
+        sta     a:ABS16(wLevelInitCollisions)
         lda     #$0006
         jsl     ::Bank02::Rand
         adc     #$0007
-        sta     a:ABS16(wSimResetLevelStateTempKind1Max)
+        sta     a:ABS16(wLevelInitKind1Max)
         lda     #$0002
         jsl     ::Bank02::Rand
         adc     #$000E
-        sta     a:ABS16(wSimResetLevelStateTempKind2Max)
-        lda     a:ABS16(wSumBlackPopulationTemp0)
-        sta     a:ABS16(wSimResetLevelStateTempAntsLeft)
-@red_loop:  lda     a:ABS16(wSimResetLevelStateTempAntsLeft)
+        sta     a:ABS16(wLevelInitKind2Max)
+        lda     a:ABS16(wLevelRedAnts)
+        sta     a:ABS16(wLevelInitAntsLeft)
+@red_loop:  lda     a:ABS16(wLevelInitAntsLeft)
         bne     @red_try
         jmp     @clear_entrances
 
 ; ----------------------------------------------------------------------------
 @red_try:  dec     a
-        sta     a:ABS16(wSimResetLevelStateTempAntsLeft)
+        sta     a:ABS16(wLevelInitAntsLeft)
         lda     #$0080
         jsl     ::Bank02::Rand_Min2
-        sta     a:ABS16(wSimResetLevelStateTempRedX)
+        sta     a:ABS16(wLevelInitRedX)
         lda     #$007F
         sec
-        sbc     a:ABS16(wSimResetLevelStateTempRedX)
+        sbc     a:ABS16(wLevelInitRedX)
         tax
         lda     #$0040
         jsl     ::Bank02::Rand
@@ -212,19 +216,19 @@ Sim_ResetLevelState:
         rep     #$20
         .a16
         beq     @red_cell_free
-        inc     a:ABS16(wSimResetLevelStateTempCollisions)
-        lda     a:ABS16(wSimResetLevelStateTempCollisions)
+        inc     a:ABS16(wLevelInitCollisions)
+        lda     a:ABS16(wLevelInitCollisions)
         cmp     #$0032
         bcs     @red_next
-        inc     a:ABS16(wSimResetLevelStateTempAntsLeft)
+        inc     a:ABS16(wLevelInitAntsLeft)
 @red_next:  bra     @red_try_again
 @red_cell_free:  lda     #$0010
         jsl     ::Bank02::Rand
-        cmp     a:ABS16(wSimResetLevelStateTempKind1Max)
+        cmp     a:ABS16(wLevelInitKind1Max)
         bcs     @red_kind2
         lda     #$0090
         bra     @red_store
-@red_kind2:  cmp     a:ABS16(wSimResetLevelStateTempKind2Max)
+@red_kind2:  cmp     a:ABS16(wLevelInitKind2Max)
         bcs     @red_kind3
         lda     #$00B0
         bra     @red_store
@@ -261,7 +265,7 @@ Sim_ResetLevelState:
         bcc     @red_entrance
 @black_entrance_do:  lda     #$0020
         jsl     ::Bank02::Surf_OpenBlackEntrance
-@red_entrance:  lda     a:ABS16(wSumBlackPopulationTemp0)
+@red_entrance:  lda     a:ABS16(wLevelRedAnts)
         cmp     #$0001
         bcc     @after_entrances
         lda     #$0020
@@ -281,7 +285,7 @@ Sim_ResetLevelState:
         stz     a:ABS16(wRedDugCentroidX)
         stz     a:ABS16(wRedDugCentroidY)
         lda     #$0040
-        sta     a:ABS16(wRainDropCount)
+        sta     a:ABS16(wFloodRow)
         lda     a:ABS16(wLevelBlackAnts)
         cmp     #$0001
         beq     @grow_red
@@ -291,7 +295,7 @@ Sim_ResetLevelState:
         asl     a
         asl     a
         jsl     Sim_GrowBlackNestTunnels
-@grow_red:  lda     a:ABS16(wSumBlackPopulationTemp0)
+@grow_red:  lda     a:ABS16(wLevelRedAnts)
         cmp     #$0001
         beq     @init_misc
         bcc     @init_misc
@@ -300,6 +304,7 @@ Sim_ResetLevelState:
         asl     a
         asl     a
         jsl     Sim_GrowRedNestTunnels
+; the SurfOcc ants become surface creatures (state 2)
 @init_misc:  jsl     ::Bank02::Surface_RebuildFromMap
         jsl     ::Bank02::NestB_ClearList
         jsl     ::Bank02::NestC_ClearList
@@ -310,7 +315,7 @@ Sim_ResetLevelState:
         sta     a:ABS16(wBlackQueenLayY)
         sta     a:ABS16(wRedQueenLayX)
         sta     a:ABS16(wRedQueenLayY)
-        lda     a:ABS16(wSumBlackPopulationTemp0)
+        lda     a:ABS16(wLevelRedAnts)
         beq     @red_tunnel
         bmi     @red_tunnel
         jsl     Sim_DigRedQueenShaft
@@ -352,7 +357,7 @@ Sim_ResetFullGameState:
         stz     a:ABS16(wHouseCellCount)
         stz     a:ABS16(wHouseCellCount)
         stz     a:ABS16(wFullGameFlagEB4E)
-        stz     a:ABS16(wSimTickTemp0)
+        stz     a:ABS16(wTotalTicks)
         stz     a:ABS16(wFullGameResetE740)
         rtl
 
@@ -981,7 +986,7 @@ Sim_ScatterFoodCluster:
         jsl     ::Bank02::Mul16x16Signed
         lda     a:ABS16(wMathProduct)
         asl     a
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         rol     a
         clc
         adc     a:ABS16(wScatterFoodCenterX)
@@ -994,7 +999,7 @@ Sim_ScatterFoodCluster:
         jsl     ::Bank02::Mul16x16Signed
         lda     a:ABS16(wMathProduct)
         asl     a
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         rol     a
         clc
         adc     a:ABS16(wScatterFoodCenterY)

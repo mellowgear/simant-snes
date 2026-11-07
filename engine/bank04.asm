@@ -12,12 +12,12 @@
 .export BitmapPixelAddr: far, ClearBitmapBuffer: far, DrawHLine_2bpp: far, DrawLine: far, DrawVLine: far, PopDataBank: far
 .export PrintWrappedText: far, PushDataBank7E: far, ResetActorSlots: far, SetBitmaskBytes: far
 .export SetBitmaskBytes_SkipStore: far, SpawnActor: far, UpdateActors: far
-.import Data01_9C00: far	; $01:9C00
-.import Data01_9C08: far	; $01:9C08
-.import Data01_EF59: far	; $01:EF59
-.import Data01_F043: far	; $01:F043
-.import Data01_F218: far	; $01:F218
-.import Data01_F308: far	; $01:F308
+.import ScenarioIconX: far	; $01:9C00
+.import ScenarioIconY: far	; $01:9C08
+.import SpriteFramePtrs: far	; $01:EF59
+.import SpriteFrameBanks: far	; $01:F043
+.import YellowAntGfxBanks: far	; $01:F218
+.import YellowAntGfxPtrs: far	; $01:F308
 
 .include "engine/ui/tutorial.asm"
 .include "engine/ui/unknown_8657.asm"

@@ -69,8 +69,14 @@ Yard_CapNewColonies_RedMax50:  lda     #$0032
         sta     a:ABS16(wFlownRed)
         ply
         rtl
-; Full Game background pass over the 8x7 yard: section strength grids (wBlackStrengthGrid/wRed...),
-; wBlackCells/wRedCells, wiped sections, new colonies.
+; Full Game background pass over the 7x7 yard, every 32nd wYardTickCounter tick (else only copies areas).
+; Own section (wCurSectionX/Y) strength = live population capped at 250. Every other held section:
+; black += pressure (or +1), red -= pressure (or +1), pressure = Yard_NeighbourPressure; <= 0 -> wiped,
+; >= 250 -> capped and may Yard_SpreadColony (black 1/10, red 1/8). Then spends wNewColonies*.
+; Outputs: wBlackCells/wRedCells (-> wBlackArea/wRedArea), wHouseCellCount, wBlack/RedSectionsWiped.
+; Full Game end: no red cells (with wFullGameFlagEB4E) -> wEndFlags bit 3 (won); black < 2 cells and no
+; queens/eggs/males/females -> bit 4 (lost). Either way it sets wSimTaskState=2 and spins until the task
+; is switched away. Note: wSectionSimRed briefly holds the black strength in the own-section step.
 Yard_SectionSim:
         lda     a:ABS16(wYardTickCounter)
         and     #$001F
@@ -171,6 +177,7 @@ Yard_SectionSim_HavePop:
         lda     z:SIMDP(wGameMode)
         cmp     #GAMEMODE_FULL
         bne     @pressure
+; held sections in columns 0-1, or column 3 rows 0-4, count as house cells (wHouseCellCount)
         lda     a:ABS16(wSectionSimCol)
         cmp     #$0002
         bcs     @house_cols
@@ -182,6 +189,7 @@ Yard_SectionSim_HavePop:
         cmp     #$0005
         bcs     @pressure
         inc     a:ABS16(wHouseCellCount)
+; pressure > 0 favours black: black adds it, red subtracts it
 @pressure:  ldx     a:ABS16(wSectionSimCol)
         ldy     a:ABS16(wSectionSimRow)
         jsl     Yard_NeighbourPressure
@@ -243,6 +251,7 @@ Yard_SectionSim_RedUpdate:
         lda     a:ABS16(wSectionSimRed)
         beq     @red_wiped
         bpl     @red_ok
+; red wiped at its home corner (6,6): reseeds red at a random (2..5, 0) with strength 20
 @red_wiped:  inc     a:ABS16(wRedSectionsWiped)
         stz     a:ABS16(wRedStrengthGrid),x
         lda     a:ABS16(wSectionSimCol)
@@ -321,6 +330,8 @@ Yard_SectionSim_NewColonies:  lda     a:ABS16(wYardBlackSpreadOn)
         jmp     Yard_SectionSim_CopyAreas
 
 ; ----------------------------------------------------------------------------
+; the first test is dead (every branch reaches @store_cells), and wYardSectionCellsLast is written
+; twice so it ends up holding the red count
 @gm2:  lda     a:ABS16(wRedCells)
         bne     @store_cells
         lda     a:ABS16(wYardRedWipeCheck)

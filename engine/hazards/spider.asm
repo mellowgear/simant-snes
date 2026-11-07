@@ -130,15 +130,15 @@ Spider_Tick:
 
 ; ----------------------------------------------------------------------------
 @possess_nav:  lda     #$0001
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     z:SIMDP(wYellowX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     z:SIMDP(wYellowY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     z:SIMDP(wSpiderHomeX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     z:SIMDP(wSpiderHomeY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     ::Bank02::Nest_StepToward
         sta     a:ABS16(wSpiderTemp)
         cmp     #$FFFF
@@ -1300,7 +1300,7 @@ Spider_LookForPrey:
         jsl     Sim_Cos
         sta     a:ABS16(wMathB)
         jsl     ::Bank02::Mul16x16Signed
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         asl     a:ABS16(wMathProduct)
         rol     a
         clc
@@ -1312,7 +1312,7 @@ Spider_LookForPrey:
         jsl     Sim_Sin
         sta     a:ABS16(wMathB)
         jsl     ::Bank02::Mul16x16Signed
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         asl     a:ABS16(wMathProduct)
         rol     a
         clc

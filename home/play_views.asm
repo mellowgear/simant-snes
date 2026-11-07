@@ -105,7 +105,7 @@ GM_BuildMap:  jsr     DisableNmi
         lda     f:wBlackStrengthGrid,x
         sta     f:wLevelBlackAnts
         lda     f:wRedStrengthGrid,x
-        sta     f:wSumBlackPopulationTemp0
+        sta     f:wLevelRedAnts
         lda     f:wCurSectionX
         sta     f:wLevelHazardArgX
         lda     f:wCurSectionY
@@ -186,8 +186,8 @@ MapView_StartSimTask:  phb
         pld
         ldy     #$0004
         sty     a:ABS16(wTaskCount)
-        lda     #$02
-        ldx     #$8024
+        lda     #^SimThread
+        ldx     #.loword(SimThread)
         jsr     CreateTask
         pld
         plb

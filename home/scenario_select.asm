@@ -79,8 +79,8 @@ GM_ScenarioSelect_Init:  lda     a:ABS16(wGameMode)
         lda     #$00
         ldx     #$7400
         jsr     FillTilemapByte
-        lda     #$07
-        ldy     #$9980
+        lda     #^ScenarioSelectPalette
+        ldy     #.loword(ScenarioSelectPalette)
         jsr     DmaPalette512
         lda     #$07
         sta     z:UIDP(wLoopCounter)
@@ -88,9 +88,9 @@ GM_ScenarioSelect_Init:  lda     a:ABS16(wGameMode)
         xba
         lda     z:UIDP(wLoopCounter)
         tax
-        lda     Data01_9C08,x
+        lda     ScenarioIconY,x
         tay
-        lda     Data01_9C00,x
+        lda     ScenarioIconX,x
         tax
         lda     #ACTOR_KIND_SCENARIO_BOX
         jsl     SpawnActor

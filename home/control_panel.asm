@@ -33,11 +33,11 @@ GM_ControlPanel_Init:  jsr     DisableNmi
         jsl     SpawnActor
         rep     #$20
         .a16
-        lda     #$9B55
+        lda     #.loword(ControlPanelHotspots)
         sta     a:ACTOR_XFRAC,x
         sep     #$20
         .a8
-        lda     #$01
+        lda     #^ControlPanelHotspots
         sta     a:ACTOR_DIR,x
         lda     #$FF
         sta     z:UIDP(wMenuSelection)
@@ -178,12 +178,12 @@ GM_ControlPanel_Init:  jsr     DisableNmi
         lda     z:UIDP(wMainMode)
         cmp     #$24
         bne     @castePalette
-        lda     #$07
-        ldy     #$9000
+        lda     #^MenuPalette
+        ldy     #.loword(MenuPalette)
         jsr     DmaPalette512
         bra     @clearTilemap
-@castePalette:  lda     #$07
-        ldy     #$9200
+@castePalette:  lda     #^CastePanelPalette
+        ldy     #.loword(CastePanelPalette)
         jsr     DmaPalette512
 @clearTilemap:  lda     #$00
         ldx     #$7800
@@ -549,13 +549,13 @@ DrawControlPanelNumbers:  lda     #$70
         lda     #$31
         sta     z:UIDP(wTextAttr)
         ldx     #$081C
-        ldy     #$9B6F
+        ldy     #.loword(TextControlPanel_RatioMark)
         jsr     QueueText01
         ldx     #$141E
-        ldy     #$9B6F
+        ldy     #.loword(TextControlPanel_RatioMark)
         jsr     QueueText01
         ldx     #$1407
-        ldy     #$9B6F
+        ldy     #.loword(TextControlPanel_RatioMark)
         jsr     QueueText01
         bra     @finish
 @showCounts:  jsr     SaveRatios
@@ -569,13 +569,13 @@ DrawControlPanelNumbers:  lda     #$70
         lda     #$31
         sta     z:UIDP(wTextAttr)
         ldx     #$081C
-        ldy     #$9B71
+        ldy     #.loword(TextControlPanel_CountMark)
         jsr     QueueText01
         ldx     #$141E
-        ldy     #$9B71
+        ldy     #.loword(TextControlPanel_CountMark)
         jsr     QueueText01
         ldx     #$1407
-        ldy     #$9B71
+        ldy     #.loword(TextControlPanel_CountMark)
         jsr     QueueText01
         jsr     RestoreRatios
 @finish:  lda     #$78

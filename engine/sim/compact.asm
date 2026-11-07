@@ -1,10 +1,13 @@
 ; engine/sim/compact.asm -- creature table compaction
 
-; Packs live slots of the surface table to the front (flags 0 = empty) and fixes wSurfaceCount.
+; CompactSurface: packs the live surface slots (flags != 0) to the front of the five
+; 5-byte-field arrays and lowers wSurfaceCount by the number of holes. Slot order is kept.
+; Stack locals: $03,s = -(holes so far), $05,s = slot.
 CompactSurface:
         pha
         pha
         pha
+        ; holes = 0, slot = 0
         lda     #$0000
         sta     $03,s
         sta     $05,s
@@ -18,8 +21,10 @@ CompactSurface_Loop:  lda     $05,s
         lda     a:ABS16(wSurfaceFlags),x
         rep     #$20
         .a16
+        ; empty slot: one more hole
         ora     #$0000
         beq     CompactSurface_EmptySlot
+        ; live and holes behind it: copy all five fields to slot - holes
         lda     $03,s
         beq     CompactSurface_Next
         clc
@@ -58,6 +63,7 @@ CompactSurface_Next:  lda     $05,s
         inc     a
         sta     $05,s
         bra     CompactSurface_Loop
+; count += -holes
 CompactSurface_Done:  lda     $03,s
         clc
         adc     a:ABS16(wSurfaceCount)
@@ -66,8 +72,8 @@ CompactSurface_Done:  lda     $03,s
         ply
         ply
         rtl
-; Compacts the black nest table (wBlackNestX/Y/State/Flags/Aux): closes up empty slots (flags 0) and
-; lowers wBlackNestCount. Called by EnterNest when the table is full.
+; CompactNestB: same compaction for the black nest table (wBlackNest*, wBlackNestCount).
+; Run every 128 ticks by SimScheduler and by EnterNest when the table is full.
 CompactNestB:
         pha
         pha
@@ -133,7 +139,7 @@ CompactNestB_Done:  lda     $03,s
         ply
         ply
         rtl
-; Same compaction for the red nest table (wRedNest*, wRedNestCount). Called by EnterNest when full.
+; CompactNestC: same compaction for the red nest table (wRedNest*, wRedNestCount).
 CompactNestC:
         pha
         pha
@@ -199,6 +205,9 @@ CompactNestC_Done:  lda     $03,s
         ply
         ply
         rtl
+; Surface_Remove: A = surface slot: deletes that creature. Clears its SurfOcc cell
+; ($7F0000, via DBR), decrements wSurfaceCount and shifts every later slot down by one
+; (mvn over x, y, state, flags, aux). Slot order is kept, so later slot indices change.
 Surface_Remove:
         pha
         pha
@@ -223,6 +232,7 @@ Surface_Remove:
         stz     a:$00,x
         rep     #$20
         .a16
+        ; count--, then move slots slot+1..count down to slot
         lda     a:ABS16(wSurfaceCount)
         beq     Surface_Remove_Done
         dec     a:ABS16(wSurfaceCount)

@@ -37,8 +37,8 @@ GM_Title_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$9F80
+        lda     #^TitlePalette
+        ldy     #.loword(TitlePalette)
         jsr     DmaPalette512
         lda     #$02
         sta     CGWSEL
@@ -94,8 +94,8 @@ GM_MaxisLogo_Init:  stz     APUIO0
         lda     #$00
         ldx     #$7400
         jsr     FillTilemapByte
-        lda     #$07
-        ldy     #$8400
+        lda     #^MaxisLogoPalette
+        ldy     #.loword(MaxisLogoPalette)
         jsr     DmaPalette512
         jsr     EnableNmi
         jsr     FadeIn
@@ -144,8 +144,8 @@ GM_ScenarioWon_MatingFlight_Init:  jsr     DisableNmi
         ldx     #$8000
         ldy     #$0000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$8E00
+        lda     #^MatingFlightPalette
+        ldy     #.loword(MatingFlightPalette)
         jsr     DmaPalette512
         stz     z:UIDP(wMode7Angle)
         ldy     #$0040
@@ -183,7 +183,7 @@ GM_ScenarioWon_MatingFlight_Init:  jsr     DisableNmi
         sta     CGWSEL
         lda     #$7F
         sta     CGADSUB
-        jsr     LAE5C
+        jsr     SetupMatingFlightHdma
         jsr     EnableNmi
         jsr     FadeIn
         inc     z:UIDP(wMainMode)
@@ -212,32 +212,32 @@ LAE44:  dec     z:UIDP(wPointY)
         rts
 
 ; ----------------------------------------------------------------------------
-LAE5C:  stz     HDMAEN
+SetupMatingFlightHdma:  stz     HDMAEN
         lda     #$02
         sta     DMAP1
         lda     #$1B
         sta     BBAD1
-        ldx     #$8C1D
+        ldx     #.loword(MatingFlightM7AHdma)
         stx     A1TL1
-        lda     #$01
+        lda     #^MatingFlightM7AHdma
         sta     A1B1
         sta     DASB1
         lda     #$02
         sta     DMAP2
         lda     #$1E
         sta     BBAD2
-        ldx     #$8D64
+        ldx     #.loword(MatingFlightM7DHdma)
         stx     A1TL2
-        lda     #$01
+        lda     #^MatingFlightM7DHdma
         sta     A1B2
         sta     DASB2
         lda     #$00
         sta     DMAP3
         lda     #$32
         sta     BBAD3
-        ldx     #$8EAB
+        ldx     #.loword(MatingFlightColdataHdma)
         stx     A1TL3
-        lda     #$01
+        lda     #^MatingFlightColdataHdma
         sta     A1B3
         sta     DASB3
         lda     #$0E
@@ -280,8 +280,8 @@ GM_Story_TitleAnt_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$9F80
+        lda     #^TitlePalette
+        ldy     #.loword(TitlePalette)
         jsr     DmaPalette512
         ldy     #$0020
         sty     z:UIDP(wBG1VOfsShadow)
@@ -390,8 +390,8 @@ GM_ScenarioWon_Init:  stz     APUIO0
         ldx     #$4000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A580
+        lda     #^YardFlightPalette
+        ldy     #.loword(YardFlightPalette)
         jsr     DmaPalette512
         ldy     #$0080
         sty     z:UIDP(wRatioA)
@@ -465,8 +465,8 @@ GM_Story_Sunburst_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$5000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A180
+        lda     #^StorySunburstPalette
+        ldy     #.loword(StorySunburstPalette)
         jsr     DmaPalette512
         ldx     #$0020
         ldy     #$0040
@@ -599,8 +599,8 @@ LB1D2:  jsr     InitCutscenePpu
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A380
+        lda     #^StoryGrassPalette
+        ldy     #.loword(StoryGrassPalette)
         jsr     DmaPalette512
         lda     #ACTOR_KIND_CUTSCENE_SKIP
         jsl     SpawnActor
@@ -637,8 +637,8 @@ GM_Story_WingedAnts_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A180
+        lda     #^StorySunburstPalette
+        ldy     #.loword(StorySunburstPalette)
         jsr     DmaPalette512
         lda     #ACTOR_KIND_CUTSCENE_SKIP
         jsl     SpawnActor
@@ -704,8 +704,8 @@ GM_Story_YardFlight_Init:  jsr     DisableNmi
         ldx     #$4000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A580
+        lda     #^YardFlightPalette
+        ldy     #.loword(YardFlightPalette)
         jsr     DmaPalette512
         ldy     #$0080
         sty     z:UIDP(wRatioA)
@@ -773,8 +773,8 @@ GM_ScenarioWon_WingedAnt_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A780
+        lda     #^WingedAntPalette
+        ldy     #.loword(WingedAntPalette)
         jsr     DmaPalette512
         ldx     #$00F8
         ldy     #$FFC0
@@ -823,8 +823,8 @@ GM_Story_WingZoom_Init:  jsr     DisableNmi
         ldx     #$8000
         ldy     #$0000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$A980
+        lda     #^WingZoomPalette
+        ldy     #.loword(WingZoomPalette)
         jsr     DmaPalette512
         ldy     #$0000
         sty     z:UIDP(wRatioA)
@@ -940,8 +940,8 @@ LB4ED:  jsr     InitCutscenePpu
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$AB80
+        lda     #^StorySoilPalette
+        ldy     #.loword(StorySoilPalette)
         jsr     DmaPalette512
         lda     #ACTOR_KIND_CUTSCENE_SKIP
         jsl     SpawnActor
@@ -990,8 +990,8 @@ GM_Ending_Init:  stz     APUIO0
         ldx     #$2000
         ldy     #$5000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$AD80
+        lda     #^EndingPalette
+        ldy     #.loword(EndingPalette)
         jsr     DmaPalette512
         ldx     #$0030
         ldy     #$0090
@@ -1071,8 +1071,8 @@ GM_Ending_Flames_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$5000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$AF80
+        lda     #^EndingFlamesPalette
+        ldy     #.loword(EndingFlamesPalette)
         jsr     DmaPalette512
         ldx     #$0078
         ldy     #$0080
@@ -1244,8 +1244,8 @@ GM_Autumn_Init:  stz     APUIO0
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$B180
+        lda     #^AutumnPalette
+        ldy     #.loword(AutumnPalette)
         jsr     DmaPalette512
         ldy     #$FFE0
         sty     z:UIDP(wBG1VOfsShadow)
@@ -1304,8 +1304,8 @@ GM_Credits_Init:  jsr     DisableNmi
         sta     BGMODE
         lda     #$03
         sta     z:UIDP(wBitmapMode)
-        lda     #$07
-        ldy     #$B180
+        lda     #^AutumnPalette
+        ldy     #.loword(AutumnPalette)
         jsr     DmaPalette512
         ldy     #$0040
         sty     z:UIDP(wPointX)
@@ -1462,8 +1462,8 @@ GM_TheEnd_Init:  jsr     DisableNmi
         ldx     #$2000
         ldy     #$4000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$9F80
+        lda     #^TitlePalette
+        ldy     #.loword(TitlePalette)
         jsr     DmaPalette512
         lda     #$02
         sta     CGWSEL

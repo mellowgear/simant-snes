@@ -65,6 +65,9 @@ NestC_Add:
         .a16
         inc     a:ABS16(wRedNestCount)
 NestC_Add_Done:  rtl
+; Surface_RebuildFromMap: rebuilds the surface table from the SurfOcc map (after a load (?)): each
+; nonzero cell but the yellow ant becomes a creature with those flags, state 2 and aux 0. Stops
+; counting at 997. Only flags survive, so states, aux and carried-food state are lost.
 Surface_RebuildFromMap:
         pha
         pha
@@ -125,12 +128,16 @@ Surface_RebuildFromMap_Done:  ply
         ply
         ply
         rtl
+; Empties the black nest table (count only).
 NestB_ClearList:
         stz     a:ABS16(wBlackNestCount)
         rtl
+; Empties the red nest table (count only).
 NestC_ClearList:
         stz     a:ABS16(wRedNestCount)
         rtl
+; FoundBlackNest: X,Y = surface cell: if inside x 1-63, y 1-63 and Cell_IsOpenStrict, makes it a
+; black entrance (Surf_MakeEntrance). Returns A = 1 if made, else 0.
 FoundBlackNest:
         phx
         phy
@@ -220,8 +227,8 @@ Surf_MakeEntrance_RedSide:
         sta     a:ABS16(wRedNestEntranceX)
         lda     $01,s
         sta     a:ABS16(wRedNestEntranceY)
-        sta     a:ABS16(wOpenRedEntranceTemp0)
-        stz     a:ABS16(wOpenRedEntranceTemp1)
+        sta     a:ABS16(wRedNestExitX)
+        stz     a:ABS16(wRedNestExitY)
 Surf_MakeEntrance_Done:  ply
         plx
         rtl
@@ -449,8 +456,8 @@ Surf_OpenRedEntrance_HaveColumn:  sta     a:ABS16(wOpenEntranceColumn)
         sta     a:ABS16(wRedNestEntranceX)
         lda     a:ABS16(wOpenEntranceRow)
         sta     a:ABS16(wRedNestEntranceY)
-        sta     a:ABS16(wOpenRedEntranceTemp0)
-        stz     a:ABS16(wOpenRedEntranceTemp1)
+        sta     a:ABS16(wRedNestExitX)
+        stz     a:ABS16(wRedNestExitY)
         ldx     a:ABS16(wOpenEntranceColumn)
         ldy     a:ABS16(wOpenEntranceRow)
         jsl     Surf_DrawEntranceRim
@@ -499,8 +506,8 @@ Surf_OpenRedEntrance_HaveColumn2:  sta     a:ABS16(wOpenEntranceColumn)
         sta     a:ABS16(wRedNestEntranceX)
         lda     a:ABS16(wOpenEntranceRow)
         sta     a:ABS16(wRedNestEntranceY)
-        sta     a:ABS16(wOpenRedEntranceTemp0)
-        stz     a:ABS16(wOpenRedEntranceTemp1)
+        sta     a:ABS16(wRedNestExitX)
+        stz     a:ABS16(wRedNestExitY)
         ldx     a:ABS16(wOpenEntranceColumn)
         ldy     a:ABS16(wOpenEntranceRow)
         jsl     Surf_DrawEntranceRim

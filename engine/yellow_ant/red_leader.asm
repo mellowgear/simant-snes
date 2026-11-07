@@ -43,7 +43,7 @@ RedLeader_Spawn:
 ; Red leader (surface state 19): sets wRedLeaderX/Y and red command mode, then decides targets from
 ; wRedWorkers/wRedSoldiers and the yellow ant's position (wYellowX/Y); can fight the yellow ant.
 RedLeaderAI:
-        sta     a:ABS16(wSt5ScatterArgA)
+        sta     a:ABS16(wScatterSlot)
         tax
         lda     #$0000
         sep     #$20
@@ -64,17 +64,17 @@ RedLeaderAI:
         tax
         jsl     ::Bank02::MapIndex128
         stx     a:ABS16(wNestStDefaultCellIndex)
-        ldx     a:ABS16(wSt5ScatterArgA)
+        ldx     a:ABS16(wScatterSlot)
         sep     #$20
         .a8
         lda     a:ABS16(wSurfaceFlags),x
         rep     #$20
         .a16
-        sta     a:ABS16(wSt5ScatterTemp1)
+        sta     a:ABS16(wScatterFlags)
         and     #$00F8
-        sta     a:ABS16(wSt5ScatterTemp0)
+        sta     a:ABS16(wScatterBody)
         lda     #$0001
-        sta     a:ABS16(wSteerCommandRedTemp0)
+        sta     a:ABS16(wSteerRedLeaderFlag)
         lda     a:ABS16(wRedLeaderMode)
         bne     @check_chase
         jsl     RedLeader_PickTarget
@@ -89,15 +89,15 @@ RedLeaderAI:
         lda     a:ABS16(wBlackRallyY)
         sta     a:ABS16(wRedLeaderTargetY)
 @pick_dir:  lda     #$0001
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     a:ABS16(wRedLeaderX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     a:ABS16(wRedLeaderY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     a:ABS16(wRedLeaderTargetX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wRedLeaderTargetY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     Nav_PickStepDir
         sta     a:ABS16(wNestStDefaultArgA)
         cmp     #$0000
@@ -106,7 +106,7 @@ RedLeaderAI:
         jsl     ::Bank02::Rand
         bne     @no_dir
         stz     a:ABS16(wRedLeaderMode)
-@no_dir:  ldx     a:ABS16(wSt5ScatterArgA)
+@no_dir:  ldx     a:ABS16(wScatterSlot)
         sep     #$20
         .a8
         lda     a:ABS16(wSurfaceFlags),x
@@ -141,14 +141,14 @@ RedLeaderAI:
         sep     #$20
         .a8
         lda     a:ABS16(wNestStDefaultArgA)
-        ora     a:ABS16(wSt5ScatterTemp0)
+        ora     a:ABS16(wScatterBody)
         ldx     a:ABS16(wNestStDefaultNextCellIndex)
         sta     a:$00,x
-        ldx     a:ABS16(wSt5ScatterArgA)
+        ldx     a:ABS16(wScatterSlot)
         sta     a:ABS16(wSurfaceFlags),x
         ldx     a:ABS16(wNestStDefaultCellIndex)
         stz     a:$00,x
-        ldx     a:ABS16(wSt5ScatterArgA)
+        ldx     a:ABS16(wScatterSlot)
         lda     a:ABS16(wNestStDefaultNextX)
         sta     a:ABS16(wSurfaceX),x
         lda     a:ABS16(wNestStDefaultNextY)
@@ -160,18 +160,18 @@ RedLeaderAI:
         cmp     #$0000
         beq     @check_red_blocker
         lda     #$0001
-        ldx     a:ABS16(wSt5ScatterArgA)
+        ldx     a:ABS16(wScatterSlot)
         jsl     FightYellowAnt
         bra     @done
 @check_red_blocker:  lda     a:ABS16(wRedLeaderAITargetOccupant)
         cmp     #$007F
         beq     @done
         bcc     @done
-        lda     a:ABS16(wSt5ScatterTemp1)
+        lda     a:ABS16(wScatterFlags)
         and     #$0007
         jsl     ::Bank02::TurnRandom
-        ora     a:ABS16(wSt5ScatterTemp0)
-        ldx     a:ABS16(wSt5ScatterArgA)
+        ora     a:ABS16(wScatterBody)
+        ldx     a:ABS16(wScatterSlot)
         sep     #$20
         .a8
         sta     a:ABS16(wSurfaceFlags),x
@@ -238,30 +238,30 @@ RedLeader_PickTarget:
         sta     a:ABS16(wRedLeaderMode)
         rtl
 
-; wNestCMoveToTargetArgLayer = layer, F4CF/F4D1 = x,y, F4D3/F4D5 = target x,y: picks the heading 0-7 whose neighbour is closest (DistSq) to the target and passes Nav_CanEnterCell, preferring free cells (Cell_IsOpen); A = heading or $FFFF
+; wNestStepTowardArgLayer = layer, F4CF/F4D1 = x,y, F4D3/F4D5 = target x,y: picks the heading 0-7 whose neighbour is closest (DistSq) to the target and passes Nav_CanEnterCell, preferring free cells (Cell_IsOpen); A = heading or $FFFF
 Nav_PickStepDir:
         lda     #$FFFF
         sta     a:ABS16(wNestStepTowardArgA)
-        lda     a:ABS16(wNestCMoveToTargetArgX)
+        lda     a:ABS16(wNestStepTowardArgX)
         sta     a:ABS16(wDirFromX)
-        lda     a:ABS16(wNestCMoveToTargetArgY)
+        lda     a:ABS16(wNestStepTowardArgY)
         sta     a:ABS16(wDirFromY)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetX)
+        lda     a:ABS16(wNestStepTowardArgTargetX)
         sta     a:ABS16(wDirToX)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetY)
+        lda     a:ABS16(wNestStepTowardArgTargetY)
         sta     a:ABS16(wDirToY)
         jsl     ::Bank02::DistSq
-        sta     a:ABS16(wNestStepTowardTemp5)
+        sta     a:ABS16(wNestStepTowardBestDist)
         cmp     #$0000
         bpl     @start_search
         jmp     @done
 
 ; ----------------------------------------------------------------------------
 @start_search:  lda     #$FFFE
-        sta     a:ABS16(wNestStepTowardTemp4)
+        sta     a:ABS16(wNestStepTowardFallback)
         lda     #$0000
-        sta     a:ABS16(wNestStepTowardTemp2)
-@dir_loop:  lda     a:ABS16(wNestStepTowardTemp2)
+        sta     a:ABS16(wNestStepTowardHeading)
+@dir_loop:  lda     a:ABS16(wNestStepTowardHeading)
         cmp     #$0008
         bne     @try_dir
         jmp     @fallback
@@ -271,64 +271,64 @@ Nav_PickStepDir:
         tax
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wNestCMoveToTargetArgX)
-        sta     a:ABS16(wNestStepTowardTemp0)
+        adc     a:ABS16(wNestStepTowardArgX)
+        sta     a:ABS16(wNestStepTowardNextX)
         sta     a:ABS16(wNavCanEnterArgX)
         lda     f:::Bank02::HeadingDY,x
         clc
-        adc     a:ABS16(wNestCMoveToTargetArgY)
-        sta     a:ABS16(wNestStepTowardTemp1)
+        adc     a:ABS16(wNestStepTowardArgY)
+        sta     a:ABS16(wNestStepTowardNextY)
         sta     a:ABS16(wNavCanEnterArgY)
-        lda     a:ABS16(wNestCMoveToTargetArgLayer)
+        lda     a:ABS16(wNestStepTowardArgLayer)
         sta     a:ABS16(wNavCanEnterArgLayer)
         sta     a:ABS16(wNavCanEnterArgTargetLayer)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetX)
+        lda     a:ABS16(wNestStepTowardArgTargetX)
         sta     a:ABS16(wNavCanEnterArgTargetX)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetY)
+        lda     a:ABS16(wNestStepTowardArgTargetY)
         sta     a:ABS16(wNavCanEnterArgTargetY)
         stz     a:ABS16(wNavCanEnterArgCanDig)
         jsl     Nav_CanEnterCell
         cmp     #$0000
         beq     @next_dir
-        lda     a:ABS16(wNestStepTowardTemp0)
+        lda     a:ABS16(wNestStepTowardNextX)
         sta     a:ABS16(wDirFromX)
-        lda     a:ABS16(wNestStepTowardTemp1)
+        lda     a:ABS16(wNestStepTowardNextY)
         sta     a:ABS16(wDirFromY)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetX)
+        lda     a:ABS16(wNestStepTowardArgTargetX)
         sta     a:ABS16(wDirToX)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetY)
+        lda     a:ABS16(wNestStepTowardArgTargetY)
         sta     a:ABS16(wDirToY)
         jsl     ::Bank02::DistSq
-        sta     a:ABS16(wNestStepTowardTemp3)
-        cmp     a:ABS16(wNestStepTowardTemp5)
+        sta     a:ABS16(wNestStepTowardDist)
+        cmp     a:ABS16(wNestStepTowardBestDist)
         bcs     @next_dir
-        lda     a:ABS16(wNestCMoveToTargetArgLayer)
-        ldx     a:ABS16(wNestStepTowardTemp0)
-        ldy     a:ABS16(wNestStepTowardTemp1)
+        lda     a:ABS16(wNestStepTowardArgLayer)
+        ldx     a:ABS16(wNestStepTowardNextX)
+        ldy     a:ABS16(wNestStepTowardNextY)
         jsl     Cell_GetOccupant
         cmp     #$0000
         beq     @check_free
         bpl     @blocked_dir
-@check_free:  lda     a:ABS16(wNestCMoveToTargetArgLayer)
-        ldx     a:ABS16(wNestStepTowardTemp0)
-        ldy     a:ABS16(wNestStepTowardTemp1)
+@check_free:  lda     a:ABS16(wNestStepTowardArgLayer)
+        ldx     a:ABS16(wNestStepTowardNextX)
+        ldy     a:ABS16(wNestStepTowardNextY)
         jsl     Cell_IsOpen
         cmp     #$0000
         beq     @blocked_dir
-        lda     a:ABS16(wNestStepTowardTemp2)
+        lda     a:ABS16(wNestStepTowardHeading)
         sta     a:ABS16(wNestStepTowardArgA)
         bra     @update_best
-@blocked_dir:  lda     a:ABS16(wNestStepTowardTemp2)
-        sta     a:ABS16(wNestStepTowardTemp4)
-@update_best:  lda     a:ABS16(wNestStepTowardTemp3)
-        sta     a:ABS16(wNestStepTowardTemp5)
-@next_dir:  inc     a:ABS16(wNestStepTowardTemp2)
+@blocked_dir:  lda     a:ABS16(wNestStepTowardHeading)
+        sta     a:ABS16(wNestStepTowardFallback)
+@update_best:  lda     a:ABS16(wNestStepTowardDist)
+        sta     a:ABS16(wNestStepTowardBestDist)
+@next_dir:  inc     a:ABS16(wNestStepTowardHeading)
         jmp     @dir_loop
 
 ; ----------------------------------------------------------------------------
 @fallback:  lda     a:ABS16(wNestStepTowardArgA)
         bpl     @done
-        lda     a:ABS16(wNestStepTowardTemp4)
+        lda     a:ABS16(wNestStepTowardFallback)
         sta     a:ABS16(wNestStepTowardArgA)
 @done:  lda     a:ABS16(wNestStepTowardArgA)
         rtl

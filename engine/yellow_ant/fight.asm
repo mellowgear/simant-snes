@@ -1,7 +1,9 @@
 ; engine/yellow_ant/fight.asm -- yellow ant fights ($03:C559)
 
-; A = table 1/2/3, X = slot: draws a fight cloud; the yellow ant wins if Rand(100) < wYellowWinChance
-; (wRedKilled/wStatRedKilled), else YA_Die(0).
+; A = opponent layer (1 surface, 2 black nest, 3 red nest), X = its slot: clears the opponent's cell,
+; FightOddsIndex(yellow kind, opponent flags) sets wYellowWinChance, plays the fight cloud; the yellow wins
+; if Rand(100) < wYellowWinChance (wRedKilled, wStatRedKilled++), else wBlackKilled++ and YA_Die(0).
+; Kill counters assume the yellow is black and the opponent red.
 FightYellowAnt:
         sta     a:ABS16(wFightYAArgTable)
         stx     a:ABS16(wFightYAArgSlot)
@@ -98,7 +100,7 @@ FightYellowAnt:
         cmp     z:SIMDP(wYellowWinChance)
         bcs     @yellow_loses
         lda     z:SIMDP(wYellowKind)
-        sta     a:ABS16(wFightYAKindCheck)
+        sta     a:ABS16(wFightYAWinnerKind)
         inc     a:ABS16(wRedKilled)
         inc     a:ABS16(wStatRedKilled)
         bne     @win_done
@@ -114,12 +116,14 @@ FightYellowAnt:
         lda     a:$00,x
         rep     #$20
         .a16
-        sta     a:ABS16(wFightYAKindCheck)
+        sta     a:ABS16(wFightYAWinnerKind)
         inc     a:ABS16(wBlackKilled)
         inc     a:ABS16(wStatBlackKilled)
         bne     @compare_kind
         inc     a:ABS16(wStatBlackKilled+2)
-@compare_kind:  lda     a:ABS16(wFightYAKindCheck)
+; outcome is decided by "winner's kind == yellow kind", so a loss to an opponent whose flags byte
+; equals the yellow's kind would count as a win (?)
+@compare_kind:  lda     a:ABS16(wFightYAWinnerKind)
         cmp     z:SIMDP(wYellowKind)
         beq     FightYellowAnt_YellowWon
         jmp     FightYellowAnt_YellowLost

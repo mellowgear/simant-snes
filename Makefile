@@ -9,7 +9,11 @@ else
 SHA1 := sha1sum
 endif
 
-CC65 ?= cc65/bin
+# cc65 from git (65816 support): fetched and built into deps/cc65
+# on first use. CC65=/path/to/cc65/bin overrides it.
+CC65_GIT := https://github.com/cc65/cc65.git
+CC65_REV := 2fa92f96007ef62a6b1a3d09a582f8330413e895
+CC65 ?= deps/cc65/bin
 CA65 := $(CC65)/ca65
 LD65 := $(CC65)/ld65
 CA65FLAGS := --cpu 65816 -g --auto-import
@@ -75,13 +79,20 @@ build/gfx/%.lz: build/gfx/% $$(wildcard gfx/$$(basename $$*).lzfix) $(SIMLZ)
 	$(SIMLZ) c $< $@ $(wildcard gfx/$(basename $*).lzfix)
 
 # Each object depends on what it includes (ca65 --create-dep).
-%.o: %.asm
+%.o: %.asm | $(CA65)
 	$(CA65) $(CA65FLAGS) --create-dep $*.d -o $@ $<
 
 -include $(rom_obj:.o=.d)
 
+deps/cc65/bin/ca65 deps/cc65/bin/ld65: deps/cc65.stamp ;
+deps/cc65.stamp:
+	[ -d deps/cc65/.git ] || git clone -q $(CC65_GIT) deps/cc65
+	git -C deps/cc65 checkout -q $(CC65_REV)
+	$(MAKE) -C deps/cc65 bin
+	touch $@
+
 # the graphics products main.asm includes
 main.o: $(shell sed -n 's/^\t\.incbin "\(build\/gfx\/[^"]*\)".*/\1/p' main.asm)
 
-simant.sfc: $(rom_obj) layout.cfg
+simant.sfc: $(rom_obj) layout.cfg | $(LD65)
 	$(LD65) -C layout.cfg --dbgfile $(@:.sfc=.dbg) -Ln $(@:.sfc=.sym) -o $@ $(rom_obj)

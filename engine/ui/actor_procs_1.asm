@@ -543,7 +543,7 @@ ActorProc_09_SmallBubble_State2:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $0A, $16: rainbow soap bubble: drifts, pops when clicked; map 6 x2; $16 = same handler x5 on map 7 (not seen on screen)
+; kind $0A, $16: drifts, pops when clicked: $0A rainbow soap bubble (map 6, w9c), $16 dandelion seed puff (Level 2, map 7, p2)
 ActorProc_0A_RainbowBubble:
         txy
         lda     #$00
@@ -577,7 +577,7 @@ ActorProc_0A_RainbowBubble_State0:  tyx
 ActorProc_0A_RainbowBubble_State1:  tyx
         jsr     MoveActor
         lda     a:ACTOR_KIND,x
-        cmp     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+        cmp     #ACTOR_KIND_DANDELION_SEED
         bne     @Skip
         lda     #$20
         sta     z:UIDP(wSpriteShadowOffset)
@@ -603,7 +603,7 @@ ActorProc_0A_RainbowBubble_State1:  tyx
 ; ----------------------------------------------------------------------------
 ActorProc_0A_RainbowBubble_State2:  tyx
         lda     a:ACTOR_KIND,x
-        cmp     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+        cmp     #ACTOR_KIND_DANDELION_SEED
         bne     @Skip
         lda     #$20
         sta     z:UIDP(wSpriteShadowOffset)
@@ -1059,8 +1059,8 @@ ActorProc_0E_UnusedCrawler_SetFramePtrs:  ldy     #$F0B8
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $0F: surface map 2 (spiders/moths set) x3: random walk, 8-way frames (?)
-ActorProc_0F_SurfaceCrawlerA:
+; kind $0F: reddish-brown beetle with long antennae (Level 8, map 2): random walk, 8-way frames (seen, p2)
+ActorProc_0F_Beetle:
         txy
         lda     #$00
         xba
@@ -1068,13 +1068,13 @@ ActorProc_0F_SurfaceCrawlerA:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_0F_SurfaceCrawlerA_State0
-        .addr   ActorProc_0F_SurfaceCrawlerA_State1
-        .addr   ActorProc_0F_SurfaceCrawlerA_State2
-        .addr   ActorProc_0F_SurfaceCrawlerA_State3
-        .addr   ActorProc_0F_SurfaceCrawlerA_State4
+@StateTable:  .addr   ActorProc_0F_Beetle_State0
+        .addr   ActorProc_0F_Beetle_State1
+        .addr   ActorProc_0F_Beetle_State2
+        .addr   ActorProc_0F_Beetle_State3
+        .addr   ActorProc_0F_Beetle_State4
 ; ----------------------------------------------------------------------------
-ActorProc_0F_SurfaceCrawlerA_State0:  tyx
+ActorProc_0F_Beetle_State0:  tyx
         jsr     RandomizeActorPos
         stz     a:ACTOR_DIR,x
         ldy     #$00C0
@@ -1087,7 +1087,7 @@ ActorProc_0F_SurfaceCrawlerA_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_0F_SurfaceCrawlerA_State1:  tyx
+ActorProc_0F_Beetle_State1:  tyx
         jsr     MoveActor
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -1097,7 +1097,7 @@ ActorProc_0F_SurfaceCrawlerA_State1:  tyx
         lsr     a
         and     #$01
         sta     a:ACTOR_FRAME,x
-@Skip:  jsr     ActorProc_0F_SurfaceCrawlerA_SetFramePtrs
+@Skip:  jsr     ActorProc_0F_Beetle_SetFramePtrs
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
         bne     @Return
@@ -1117,8 +1117,8 @@ ActorProc_0F_SurfaceCrawlerA_State1:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_0F_SurfaceCrawlerA_State2:  tyx
-        jsr     ActorProc_0F_SurfaceCrawlerA_SetFramePtrs
+ActorProc_0F_Beetle_State2:  tyx
+        jsr     ActorProc_0F_Beetle_SetFramePtrs
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
         bne     @Return
@@ -1155,8 +1155,8 @@ ActorProc_0F_SurfaceCrawlerA_State2:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_0F_SurfaceCrawlerA_State3:  tyx
-        jsr     ActorProc_0F_SurfaceCrawlerA_SetFramePtrs
+ActorProc_0F_Beetle_State3:  tyx
+        jsr     ActorProc_0F_Beetle_SetFramePtrs
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
         bne     @Return
@@ -1175,7 +1175,7 @@ ActorProc_0F_SurfaceCrawlerA_State3:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_0F_SurfaceCrawlerA_State4:  tyx
+ActorProc_0F_Beetle_State4:  tyx
         jsr     MoveActor
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -1184,9 +1184,9 @@ ActorProc_0F_SurfaceCrawlerA_State4:  tyx
         xba
         lda     a:ACTOR_TIMER,x
         tay
-        lda     ActorProc_0F_SurfaceCrawlerA_FrameTable,y
+        lda     ActorProc_0F_Beetle_FrameTable,y
         sta     a:ACTOR_HEIGHT,x
-@Skip:  jsr     ActorProc_0F_SurfaceCrawlerA_SetFramePtrs
+@Skip:  jsr     ActorProc_0F_Beetle_SetFramePtrs
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
         bne     @Return
@@ -1205,7 +1205,7 @@ ActorProc_0F_SurfaceCrawlerA_State4:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_0F_SurfaceCrawlerA_FrameTable:  .byte   $04
+ActorProc_0F_Beetle_FrameTable:  .byte   $04
         .byte   $07
         .byte   $0A
         .byte   $0D
@@ -1215,7 +1215,7 @@ ActorProc_0F_SurfaceCrawlerA_FrameTable:  .byte   $04
         .byte   $0D
         .byte   $0A
         .byte   $07
-ActorProc_0F_SurfaceCrawlerA_SetFramePtrs:  ldy     #$F0F8
+ActorProc_0F_Beetle_SetFramePtrs:  ldy     #$F0F8
         sty     z:UIDP(wActorVector)
         ldy     #$F118
         sty     z:UIDP(wActorPtr85)
@@ -1226,7 +1226,7 @@ ActorProc_0F_SurfaceCrawlerA_SetFramePtrs:  ldy     #$F0F8
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $10, $15: multi-sprite flyer: map 2 (moth) and kind $15 on map 7 (white butterfly) (?)
+; kind $10, $15: butterfly: $10 dark blue (Level 8, map 2), $15 big white with shadow (Level 2, map 7) (seen, p2)
 ActorProc_10_Butterfly:
         txy
         lda     #$00
@@ -3226,14 +3226,14 @@ ActorProc_1D_YellowAnt_DrainQueue:  lda     z:UIDP(wYellowGfxFrame)
         lda     #$00
         xba
         tax
-        lda     Data01_F218,x
+        lda     YellowAntGfxBanks,x
         sta     z:UIDP(wActorVector+2)
         rep     #$20
         .a16
         txa
         asl     a
         tax
-        lda     Data01_F308,x
+        lda     YellowAntGfxPtrs,x
         sta     z:UIDP(wActorVector)
         lda     #$1E00
         sta     z:UIDP(wActorPtr85)

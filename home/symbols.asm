@@ -10,6 +10,26 @@
 .import MapSoundSetTable: far	; $01:86D3
 .import YellowAntMenuSfx: far	; $01:86E3
 .import TextGameMenu_Fast3_Pointers: far	; $01:89A1
+.import MatingFlightM7AHdma: far	; $01:8C1D
+.import MatingFlightM7DHdma: far	; $01:8D64
+.import MatingFlightColdataHdma: far	; $01:8EAB
+.import SimThread: far	; $02:8024
+.import EncyclopediaHotspots: far	; $01:89C5
+.import TextViewMenuBarTop: far	; $01:9A8F
+.import TextViewMenuBar: far	; $01:9A90
+.import TextOverviewMenuBar: far	; $01:9A91
+.import ViewIconColumnHotspots: far	; $01:9A92
+.import ViewIconRowHotspots: far	; $01:9AB0
+.import TextStatusBar_AntIcon: far	; $01:9B4A
+.import TextStatusBar_Swatch: far	; $01:9B4D
+.import TextStatusBar_NoLives: far	; $01:9B52
+.import ControlPanelHotspots: far	; $01:9B55
+.import TextControlPanel_RatioMark: far	; $01:9B6F
+.import TextControlPanel_CountMark: far	; $01:9B71
+.import TextEvalMenuBar: far	; $01:9B73
+.import TextEvalBox: far	; $01:9B74
+.import EvalMenuHotspots: far	; $01:9B7A
+.import HouseHotspots: far	; $01:9FB4
 .import PpuInitTable: far	; $01:98A3
 .import CloseUpTilesBanks: far	; $01:996F
 .import CloseUpTilesPtrs: far	; $01:999F
@@ -19,13 +39,13 @@
 .import CloseUpObjPalPtrs: far	; $01:9A3F
 .import CloseUpSpriteBanks: far	; $01:9A5F
 .import CloseUpSpritePtrs: far	; $01:9A6F
-.import Data01_9C00: far	; $01:9C00
-.import Data01_9C08: far	; $01:9C08
+.import ScenarioIconX: far	; $01:9C00
+.import ScenarioIconY: far	; $01:9C08
 .import ScenarioCursorDpadDelta: far	; $01:9C10
 .import TextScenario_ByTheRiverThis_Pointers: far	; $01:9C20
 .import TextTutorial_BlackNest_Pointers: far	; $01:B18B
 .import TextTutorial_River_Pointers: far	; $01:B1D7
-.import Data01_C778: far	; $01:C778
+.import MessagePaletteRows: far	; $01:C778
 .import EncyclopediaPictureBanks: far	; $01:C796
 .import EncyclopediaPicturePtrs: far	; $01:C7B4
 .import TextEncyclopedia_SimantIsBasedOn_Pointers: far	; $01:C7F0
@@ -33,9 +53,9 @@
 .import OverviewTerrainColours: far	; $01:EB4F
 .import BlackNestTerrainColours: far	; $01:EC4F
 .import RedNestTerrainColours: far	; $01:EC67
-.import Data01_EC7F: far	; $01:EC7F
-.import Data01_ED7F: far	; $01:ED7F
-.import Data01_EE7F: far	; $01:EE7F
+.import OccupantTiles: far	; $01:EC7F
+.import SurfaceTerrainTiles: far	; $01:ED7F
+.import NestTerrainTiles: far	; $01:EE7F
 .import OverviewBorderTiles: far	; $01:EF41
 
 ; ----------------------------------------------------------------------------

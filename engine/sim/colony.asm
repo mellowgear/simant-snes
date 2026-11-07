@@ -2,6 +2,8 @@
 
 ; Starts the fly-away sprite for a breeder leaving on its mating flight (St16_MatingFlight). 
 ; QueueSplashSprite and YA_RefillEnergy follow.
+; In: A = sprite id (?), X = x, Y = y (tiles). Queued in the 8-entry ring at $0BA0 (index $A3)
+; only when within 16x12 tiles of the camera ($010C/$010D).
 FlyAwaySprite:
         phy
         phx
@@ -68,6 +70,8 @@ QueueSplashSprite:  tay
 QueueSplashSprite_OffScreen:  rep     #$20
         rts
 
+; YA_RefillEnergy: plays sfx $20 and raises wYellowEnergy by 2 per frame up to 100
+; (blocks the sim thread while it fills the status bar).
 YA_RefillEnergy:
         lda     #$0020
         jsl     JmpPlaySfx3Long
@@ -161,6 +165,9 @@ ColonyTick_All_Ticks:  lda     z:SIMDP(wYellowX)
         rtl
 ; Black colony upkeep: in Full Game starts a breeding season (EVENT_MATING_FLIGHT) at
 ; population >= 100 with >= 20 breeders, and handles low colony energy.
+; Returns A = black behaviour row for PickNextState (0 raid .. 5):
+; 0 when starving (energy < 10) and black/2 > red, or black > 100 and black/3 > red (red queen home);
+; 5 energy < 30; 4 energy < 50; 3 dug cells < population; 2 population*2 > dug cells; else 1.
 BlackColonyTick:
         lda     z:SIMDP(wGameMode)
         cmp     #GAMEMODE_FULL
@@ -237,39 +244,41 @@ BlackColonyTick_Row1:  lda     #$0001
 BlackColonyTick_Done:  rtl
 ; Caste balance: per group (workers, soldiers, k4, k8) actual % vs caste-panel % ($7E..; Auto: SetAutoCasteShares);
 ; wEggCaste = the group furthest below its share (EggCasteByGroup), workers if none is below.
+; In: caste-panel shares $7E/$80/$82/$84 (workers, soldiers, males, females), census groups.
+; Out: wEggCaste (2 worker, 6 soldier, 4 male, 8 female).
 PickEggCaste:
-        stz     a:ABS16(wBlackColonyTickTemp1)
-        stz     a:ABS16(wBlackColonyTickTemp2)
-        stz     a:ABS16(wBlackColonyTickTemp3)
-PickEggCaste_TotalLoop:  lda     a:ABS16(wBlackColonyTickTemp3)
+        stz     a:ABS16(wCasteTotal)
+        stz     a:ABS16(wCastePanelTotal)
+        stz     a:ABS16(wCasteIndex)
+PickEggCaste_TotalLoop:  lda     a:ABS16(wCasteIndex)
         cmp     #$0004
         beq     PickEggCaste_TotalsDone
         asl     a
         tax
         lda     $7E,x
         clc
-        adc     a:ABS16(wBlackColonyTickTemp2)
-        sta     a:ABS16(wBlackColonyTickTemp2)
+        adc     a:ABS16(wCastePanelTotal)
+        sta     a:ABS16(wCastePanelTotal)
         inx
         inx
         lda     a:ABS16(wBlackEggs),x
         clc
-        adc     a:ABS16(wBlackColonyTickTemp1)
-        sta     a:ABS16(wBlackColonyTickTemp1)
-        inc     a:ABS16(wBlackColonyTickTemp3)
+        adc     a:ABS16(wCasteTotal)
+        sta     a:ABS16(wCasteTotal)
+        inc     a:ABS16(wCasteIndex)
         bra     PickEggCaste_TotalLoop
-PickEggCaste_TotalsDone:  stz     a:ABS16(wBlackColonyTickTemp3)
-PickEggCaste_ShareLoop:  lda     a:ABS16(wBlackColonyTickTemp3)
+PickEggCaste_TotalsDone:  stz     a:ABS16(wCasteIndex)
+PickEggCaste_ShareLoop:  lda     a:ABS16(wCasteIndex)
         cmp     #$0004
         bne     PickEggCaste_ComputeShare
         jmp     PickEggCaste_SharesDone
 
 PickEggCaste_ComputeShare:  asl     a
         tax
-        lda     a:ABS16(wBlackColonyTickTemp1)
+        lda     a:ABS16(wCasteTotal)
         beq     PickEggCaste_NoTotal
         bpl     PickEggCaste_FirstShare
-PickEggCaste_NoTotal:  stz     a:ABS16(wBlackColonyTickTemp6),x
+PickEggCaste_NoTotal:  stz     a:ABS16(wCasteActualPct),x
         bra     PickEggCaste_SecondShare
 PickEggCaste_FirstShare:  inx
         inx
@@ -280,20 +289,20 @@ PickEggCaste_FirstShare:  inx
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
-        lda     a:ABS16(wBlackColonyTickTemp1)
+        lda     a:ABS16(wCasteTotal)
         sta     a:ABS16(wMathB)
         jsl     Div32by16
-        lda     a:ABS16(wBlackColonyTickTemp3)
+        lda     a:ABS16(wCasteIndex)
         asl     a
         tax
         lda     a:ABS16(wMathProduct)
-        sta     a:ABS16(wBlackColonyTickTemp6),x
-PickEggCaste_SecondShare:  lda     a:ABS16(wBlackColonyTickTemp2)
+        sta     a:ABS16(wCasteActualPct),x
+PickEggCaste_SecondShare:  lda     a:ABS16(wCastePanelTotal)
         beq     PickEggCaste_NoTotal2
         bpl     PickEggCaste_StoreSecond
-PickEggCaste_NoTotal2:  stz     a:ABS16(wBlackColonyTickTemp7),x
+PickEggCaste_NoTotal2:  stz     a:ABS16(wCasteTargetPct),x
         bra     PickEggCaste_NextGroup
 PickEggCaste_StoreSecond:  lda     $7E,x
         sta     a:ABS16(wMathA)
@@ -302,49 +311,50 @@ PickEggCaste_StoreSecond:  lda     $7E,x
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
-        lda     a:ABS16(wBlackColonyTickTemp2)
+        lda     a:ABS16(wCastePanelTotal)
         sta     a:ABS16(wMathB)
         jsl     Div32by16
-        lda     a:ABS16(wBlackColonyTickTemp3)
+        lda     a:ABS16(wCasteIndex)
         asl     a
         tax
         lda     a:ABS16(wMathProduct)
-        sta     a:ABS16(wBlackColonyTickTemp7),x
-PickEggCaste_NextGroup:  inc     a:ABS16(wBlackColonyTickTemp3)
+        sta     a:ABS16(wCasteTargetPct),x
+PickEggCaste_NextGroup:  inc     a:ABS16(wCasteIndex)
         jmp     PickEggCaste_ShareLoop
 
 PickEggCaste_SharesDone:  lda     $88
         beq     PickEggCaste_NoLimits
         jsl     SetAutoCasteShares
-PickEggCaste_NoLimits:  stz     a:ABS16(wBlackColonyTickTemp4)
-        stz     a:ABS16(wBlackColonyTickTemp5)
-        stz     a:ABS16(wBlackColonyTickTemp3)
-PickEggCaste_MaxLoop:  lda     a:ABS16(wBlackColonyTickTemp3)
+; pick the most negative actual-target; the "sign" test uses bit 7, fine for +-100
+PickEggCaste_NoLimits:  stz     a:ABS16(wCasteMinDiff)
+        stz     a:ABS16(wCasteMinGroup)
+        stz     a:ABS16(wCasteIndex)
+PickEggCaste_MaxLoop:  lda     a:ABS16(wCasteIndex)
         cmp     #$0004
         beq     PickEggCaste_Done
         asl     a
         tax
-        lda     a:ABS16(wBlackColonyTickTemp6),x
+        lda     a:ABS16(wCasteActualPct),x
         sec
-        sbc     a:ABS16(wBlackColonyTickTemp7),x
+        sbc     a:ABS16(wCasteTargetPct),x
         tay
-        eor     a:ABS16(wBlackColonyTickTemp4)
+        eor     a:ABS16(wCasteMinDiff)
         and     #$0080
         beq     PickEggCaste_CompareMax
         tya
         bpl     PickEggCaste_NextMax
         bra     PickEggCaste_NewMax
 PickEggCaste_CompareMax:  tya
-        cmp     a:ABS16(wBlackColonyTickTemp4)
+        cmp     a:ABS16(wCasteMinDiff)
         bcs     PickEggCaste_NextMax
-PickEggCaste_NewMax:  sta     a:ABS16(wBlackColonyTickTemp4)
-        lda     a:ABS16(wBlackColonyTickTemp3)
-        sta     a:ABS16(wBlackColonyTickTemp5)
-PickEggCaste_NextMax:  inc     a:ABS16(wBlackColonyTickTemp3)
+PickEggCaste_NewMax:  sta     a:ABS16(wCasteMinDiff)
+        lda     a:ABS16(wCasteIndex)
+        sta     a:ABS16(wCasteMinGroup)
+PickEggCaste_NextMax:  inc     a:ABS16(wCasteIndex)
         bra     PickEggCaste_MaxLoop
-PickEggCaste_Done:  lda     a:ABS16(wBlackColonyTickTemp5)
+PickEggCaste_Done:  lda     a:ABS16(wCasteMinGroup)
         asl     a
         tax
         lda     f:EggCasteByGroup,x
@@ -356,96 +366,97 @@ EggCasteByGroup:
 ; Caste Auto ($0288): target shares 60/40/0/0 (workers/soldiers/k4/k8); Full Game with black pop >= 80: 0/0/50/50.
 SetAutoCasteShares:
         lda     #$003C
-        sta     a:ABS16(wBlackColonyTickTemp7)
+        sta     a:ABS16(wCasteTargetPct)
         lda     #$0028
-        sta     a:ABS16(wBlackColonyTickTemp8)
-        stz     a:ABS16(wBlackColonyTickTemp9)
-        stz     a:ABS16(wBlackColonyTickTemp10)
+        sta     a:ABS16(wCasteTargetSoldiers)
+        stz     a:ABS16(wCasteTargetMales)
+        stz     a:ABS16(wCasteTargetFemales)
         lda     z:SIMDP(wGameMode)
         cmp     #GAMEMODE_FULL
         bne     SetAutoCasteShares_Done
         lda     a:ABS16(wBlackPopulation)
         cmp     #$0050
         bcc     SetAutoCasteShares_Done
-        stz     a:ABS16(wBlackColonyTickTemp7)
-        stz     a:ABS16(wBlackColonyTickTemp8)
+        stz     a:ABS16(wCasteTargetPct)
+        stz     a:ABS16(wCasteTargetSoldiers)
         lda     #$0032
-        sta     a:ABS16(wBlackColonyTickTemp9)
-        sta     a:ABS16(wBlackColonyTickTemp10)
+        sta     a:ABS16(wCasteTargetMales)
+        sta     a:ABS16(wCasteTargetFemales)
 SetAutoCasteShares_Done:  rtl
+; In: wBlackGroupForage/Dig/Nurse, behaviour shares $8A/$8C/$8E. Out: wBlackDefaultState.
 ; Behaviour balance: target count per group (forage/dig/nurse = total * \$8A.. / 100) minus the actual
 ; group count (wBlackGroupForage..); wBlackDefaultState = DefaultStateByGroup[largest shortfall], group 0 if none.
 PickDefaultState:
-        stz     a:ABS16(wBlackColonyTickTemp12)
-        stz     a:ABS16(wBlackColonyTickTemp11)
-PickDefaultState_ClearLoop:  lda     a:ABS16(wBlackColonyTickTemp11)
+        stz     a:ABS16(wBehaviorTotal)
+        stz     a:ABS16(wBehaviorIndex)
+PickDefaultState_ClearLoop:  lda     a:ABS16(wBehaviorIndex)
         cmp     #$0003
         beq     PickDefaultState_Cleared
         asl     a
         tax
         lda     a:ABS16(wBlackGroupForage),x
         clc
-        adc     a:ABS16(wBlackColonyTickTemp12)
-        sta     a:ABS16(wBlackColonyTickTemp12)
-        inc     a:ABS16(wBlackColonyTickTemp11)
+        adc     a:ABS16(wBehaviorTotal)
+        sta     a:ABS16(wBehaviorTotal)
+        inc     a:ABS16(wBehaviorIndex)
         bra     PickDefaultState_ClearLoop
-PickDefaultState_Cleared:  stz     a:ABS16(wBlackColonyTickTemp11)
-PickDefaultState_SumLoop:  lda     a:ABS16(wBlackColonyTickTemp11)
+PickDefaultState_Cleared:  stz     a:ABS16(wBehaviorIndex)
+PickDefaultState_SumLoop:  lda     a:ABS16(wBehaviorIndex)
         cmp     #$0003
         beq     PickDefaultState_Summed
         asl     a
         tax
         lda     $8A,x
         sta     a:ABS16(wMathB)
-        lda     a:ABS16(wBlackColonyTickTemp12)
+        lda     a:ABS16(wBehaviorTotal)
         sta     a:ABS16(wMathA)
         jsl     Mul16x16
         lda     a:ABS16(wMathProduct)
         sta     a:ABS16(wMathA)
-        lda     a:ABS16(wRandProductHi)
+        lda     a:ABS16(wMathProductHi)
         sta     a:ABS16(wMathAHi)
         lda     #$0064
         sta     a:ABS16(wMathB)
-        stz     a:ABS16(wBlackColonyTickTemp0)
+        stz     a:ABS16(wDivScratchE720)
         jsl     Div32by16
-        lda     a:ABS16(wBlackColonyTickTemp11)
+        lda     a:ABS16(wBehaviorIndex)
         asl     a
         tax
         lda     a:ABS16(wMathProduct)
-        sta     a:ABS16(wBlackColonyTickTemp15),x
-        inc     a:ABS16(wBlackColonyTickTemp11)
+        sta     a:ABS16(wBehaviorTarget),x
+        inc     a:ABS16(wBehaviorIndex)
         bra     PickDefaultState_SumLoop
-PickDefaultState_Summed:  stz     a:ABS16(wBlackColonyTickTemp11)
-PickDefaultState_CopyLoop:  lda     a:ABS16(wBlackColonyTickTemp11)
+PickDefaultState_Summed:  stz     a:ABS16(wBehaviorIndex)
+PickDefaultState_CopyLoop:  lda     a:ABS16(wBehaviorIndex)
         cmp     #$0003
         beq     PickDefaultState_StartMax
         asl     a
         tax
-        lda     a:ABS16(wBlackColonyTickTemp15),x
+        lda     a:ABS16(wBehaviorTarget),x
         sec
         sbc     a:ABS16(wBlackGroupForage),x
-        sta     a:ABS16(wBlackColonyTickTemp16),x
-        inc     a:ABS16(wBlackColonyTickTemp11)
+        sta     a:ABS16(wBehaviorShortfall),x
+        inc     a:ABS16(wBehaviorIndex)
         bra     PickDefaultState_CopyLoop
-PickDefaultState_StartMax:  stz     a:ABS16(wBlackColonyTickTemp13)
-        stz     a:ABS16(wBlackColonyTickTemp14)
-        stz     a:ABS16(wBlackColonyTickTemp11)
-PickDefaultState_MaxLoop:  lda     a:ABS16(wBlackColonyTickTemp11)
+PickDefaultState_StartMax:  stz     a:ABS16(wBehaviorMaxShort)
+        stz     a:ABS16(wBehaviorMaxGroup)
+        stz     a:ABS16(wBehaviorIndex)
+PickDefaultState_MaxLoop:  lda     a:ABS16(wBehaviorIndex)
         cmp     #$0003
         beq     PickDefaultState_Done
         asl     a
         tax
-        lda     a:ABS16(wBlackColonyTickTemp16),x
+        lda     a:ABS16(wBehaviorShortfall),x
         bmi     PickDefaultState_NextGroup
-        cmp     a:ABS16(wBlackColonyTickTemp13)
+        cmp     a:ABS16(wBehaviorMaxShort)
         beq     PickDefaultState_NextGroup
         bcc     PickDefaultState_NextGroup
-        sta     a:ABS16(wBlackColonyTickTemp13)
-        lda     a:ABS16(wBlackColonyTickTemp11)
-        sta     a:ABS16(wBlackColonyTickTemp14)
-PickDefaultState_NextGroup:  inc     a:ABS16(wBlackColonyTickTemp11)
+        sta     a:ABS16(wBehaviorMaxShort)
+        lda     a:ABS16(wBehaviorIndex)
+        sta     a:ABS16(wBehaviorMaxGroup)
+PickDefaultState_NextGroup:  inc     a:ABS16(wBehaviorIndex)
         bra     PickDefaultState_MaxLoop
-PickDefaultState_Done:  lda     a:ABS16(wBlackColonyTickTemp14)
+PickDefaultState_Done:  lda     a:ABS16(wBehaviorMaxGroup)
         asl     a
         tax
         lda     f:DefaultStateByGroup,x
@@ -454,6 +465,9 @@ PickDefaultState_Done:  lda     a:ABS16(wBlackColonyTickTemp14)
 ; Black default state per group, indexed by PickDefaultState' winning group.
 DefaultStateByGroup:
         .word   $0002, $0004, $0001, $0007, $000C, $0006
+; Unlike black: no GameMode check and no popup; season starts at red pop >= 80 with > 20 breeders.
+; Rows also add a random raid (1/32 * 1/128 per tick when red pop > 20 and > black) and
+; row 4 when red has >= 20 breeders, else row 1. Raid rows also arm RedColony_RaidAlert.
 ; Red twin of BlackColonyTick.
 RedColonyTick:
         lda     a:ABS16(wBreedSeasonRed)
@@ -494,6 +508,7 @@ RedColonyTick_NoStarvingRaid:  lda     a:ABS16(wRedColonyEnergy)
         jmp     RedColonyTick_Done
 
 RedColonyTick_NotStarving:  lda     a:ABS16(wRedColonyEnergy)
+        ; bug: no cmp #$32 here; carry is still set from the cmp #$1E, so the hunger row 4 is never chosen
         bcs     RedColonyTick_NotHungry
         lda     #$0004
         jmp     RedColonyTick_Done
@@ -559,6 +574,9 @@ RedColony_RaidAlert:
         lda     #$000A
         sta     a:ABS16(wRaidAlertTicks)
         rtl
+; Black_Recruit: A = how many: turns up to A black workers/soldiers (also breeders while the
+; yellow ant is kind 4) on the surface, then in the black nest, into the commanded state (6),
+; aux 0. Already-commanded ants don't count.
 Black_Recruit:
         pha
         pha
@@ -676,6 +694,9 @@ Black_Recruit_Done:  ply
         ply
         ply
         rtl
+; Black_ReleaseRecruits: A = 0: release wBlackRecruitCount/2 commanded black ants, else
+; wBlackRecruitCount+100 (all). State 6 -> 0 on the surface, black nest and red nest (black
+; invaders there). The 5 .byte lines are code: lda $01,s / lsr / bra to the sta below.
 Black_ReleaseRecruits:
         pha
         pha
@@ -793,6 +814,8 @@ Black_ReleaseRecruits_Done:  ply
         ply
         ply
         rtl
+; Red_Recruit: A = how many: turns up to A red surface workers/soldiers (not the red leader)
+; into the commanded state, aux 0.
 Red_Recruit:
         pha
         pha
@@ -840,6 +863,7 @@ Red_Recruit_Done:  ply
         ply
         ply
         rtl
+; Red_ReleaseRecruits: every commanded red surface ant goes back to state 0.
 Red_ReleaseRecruits:
         pha
         lda     a:ABS16(wSurfaceCount)

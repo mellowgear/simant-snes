@@ -115,16 +115,16 @@ LoadCloseUpGfx:
         ldy     #$6000
         jsr     DmaToVram
         stz     CGADD
-        lda     #$07
-        ldy     #$8600
+        lda     #^CloseUpBgRow0Palette
+        ldy     #.loword(CloseUpBgRow0Palette)
         ldx     #$0020
         jsr     DmaPalette
-        lda     #$07
-        ldy     #$8620
+        lda     #^CloseUpBgRow1Palette
+        ldy     #.loword(CloseUpBgRow1Palette)
         ldx     #$0020
         jsr     DmaPalette
-        lda     #$07
-        ldy     #$8640
+        lda     #^CloseUpBgRows23Palette
+        ldy     #.loword(CloseUpBgRows23Palette)
         ldx     #$0040
         jsr     DmaPalette
         lda     #$00
@@ -144,12 +144,12 @@ LoadCloseUpGfx:
         lda     CloseUpBgPalBanks,x
         ldx     #$0080
         jsr     DmaPalette
-        lda     #$07
-        ldy     #$86E0
+        lda     #^CloseUpObjRows02Palette
+        ldy     #.loword(CloseUpObjRows02Palette)
         ldx     #$0060
         jsr     DmaPalette
-        lda     #$07
-        ldy     #$8680
+        lda     #^CloseUpObjRows35Palette
+        ldy     #.loword(CloseUpObjRows35Palette)
         ldx     #$0060
         jsr     DmaPalette
         lda     #$00
@@ -258,13 +258,13 @@ SpawnMapActors1:  lda     #ACTOR_KIND_STOMPER
 
 ; ----------------------------------------------------------------------------
 ; spawn initial actors for map 2
-SpawnMapActors2:  lda     #ACTOR_KIND_BUTTERFLY
+SpawnMapActors2:  lda     #ACTOR_KIND_BLUE_BUTTERFLY
         jsl     SpawnActor
-        lda     #ACTOR_KIND_SURFACE_CRAWLER_A
+        lda     #ACTOR_KIND_BEETLE
         jsl     SpawnActor
-        lda     #ACTOR_KIND_SURFACE_CRAWLER_A
+        lda     #ACTOR_KIND_BEETLE
         jsl     SpawnActor
-        lda     #ACTOR_KIND_SURFACE_CRAWLER_A
+        lda     #ACTOR_KIND_BEETLE
         jsl     SpawnActor
         rts
 
@@ -345,17 +345,17 @@ SpawnMapActors6:  lda     #ACTOR_KIND_BIG_BUBBLE
 
 ; ----------------------------------------------------------------------------
 ; spawn initial actors for map 7
-SpawnMapActors7:  lda     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+SpawnMapActors7:  lda     #ACTOR_KIND_DANDELION_SEED
         jsl     SpawnActor
-        lda     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+        lda     #ACTOR_KIND_DANDELION_SEED
         jsl     SpawnActor
-        lda     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+        lda     #ACTOR_KIND_DANDELION_SEED
         jsl     SpawnActor
-        lda     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+        lda     #ACTOR_KIND_DANDELION_SEED
         jsl     SpawnActor
-        lda     #ACTOR_KIND_RAINBOW_BUBBLE_MAP7
+        lda     #ACTOR_KIND_DANDELION_SEED
         jsl     SpawnActor
-        lda     #ACTOR_KIND_BUTTERFLY_MAP7
+        lda     #ACTOR_KIND_WHITE_BUTTERFLY
         jsl     SpawnActor
         rts
 
@@ -476,8 +476,8 @@ LoadCloseUpViewGfx:  jsr     ResetPpuState
         ldx     #$2000
         ldy     #$6000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$8200
+        lda     #^CloseUpPalette
+        ldy     #.loword(CloseUpPalette)
         jsr     DmaPalette512
         jsr     SetCursorLimitsPlayView
         lda     #$02
@@ -495,7 +495,7 @@ LoadCloseUpViewGfx:  jsr     ResetPpuState
 DrawViewMenuBar:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$1901
-        ldy     #$9A8F
+        ldy     #.loword(TextViewMenuBarTop)
         lda     #$1E
         jsr     OpenTextBox
         lda     #$06
@@ -506,7 +506,7 @@ DrawViewMenuBar:  lda     #$2C
         bpl     @Loop
         jsr     WaitFrame
         ldx     #$1D01
-        ldy     #$9A90
+        ldy     #.loword(TextViewMenuBar)
         lda     #$1E
         jsr     OpenTextBox
         rts
@@ -565,8 +565,8 @@ GM_MapView_Init:  jsr     DisableNmi
         xba
         lda     #$00
         jsr     FillTilemapIncrementing
-        lda     #$07
-        ldy     #$8000
+        lda     #^MapViewPalette
+        ldy     #.loword(MapViewPalette)
         jsr     DmaPalette512
         jsl     PushDataBank7E
         jsl     ClearBitmapBuffer
@@ -604,7 +604,7 @@ GM_MapView_Init:  jsr     DisableNmi
         jsr     DrawOverviewPopulationPanel
         jsr     WaitFrame
         ldx     #$1D01
-        ldy     #$9A91
+        ldy     #.loword(TextOverviewMenuBar)
         lda     #$1E
         jsr     OpenTextBox
         jsr     WaitFrame
@@ -684,8 +684,8 @@ LoadMenuScreenGfx:  jsr     ResetPpuState
         ldx     #$2000
         ldy     #$3000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #.loword(TextEncyclopedia_WorkersAreTheSmallest)
+        lda     #^MainMenuTilemap
+        ldy     #.loword(MainMenuTilemap)
         jsr     Decompress
         ldx     #$0800
         ldy     #$7400
@@ -696,8 +696,8 @@ LoadMenuScreenGfx:  jsr     ResetPpuState
         ldx     #$1000
         ldy     #$6000
         jsr     DmaToVram
-        lda     #$07
-        ldy     #$9000
+        lda     #^MenuPalette
+        ldy     #.loword(MenuPalette)
         jsr     DmaPalette512
         rts
 

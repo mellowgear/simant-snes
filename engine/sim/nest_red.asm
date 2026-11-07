@@ -8,6 +8,7 @@ NestC_RunAll_Loop:  lda     a:ABS16(wSweepIndex)
         beq     NestC_RunAll_Done
         dec     a:ABS16(wSweepIndex)
         ldx     a:ABS16(wSweepIndex)
+        ; Y = nest y, A = flags, X = nest x; empty slots (flags 0) skipped
         lda     #$0000
         sep     #$20
         .a8
@@ -47,6 +48,7 @@ NestC_Creature:
         lsr     a
         lsr     a
         sta     a:ABS16(wNestCreatureKind)
+        ; bit 7 of flags = red colony
         lda     a:ABS16(wNestCreatureFlags)
         and     #$0080
         sta     a:ABS16(wNestCreatureIsRed)
@@ -62,6 +64,7 @@ NestC_Creature:
         asl     a
         tax
         inc     a:ABS16(wSurfaceStateCountRed),x
+        ; state >= 18 is invalid -> fatal error $1B00
         lda     a:ABS16(wNestCreatureState)
         cmp     #$0012
         bcc     NestC_Creature_Dispatch
@@ -70,6 +73,7 @@ NestC_Creature:
 NestC_Creature_Dispatch:  asl     a
         tax
         jmp     (NestC_StateTable,x)
+        ; black ant in the red nest: counted in the red state counts too
 NestC_Creature_BlackCreature:  ldx     a:ABS16(wSweepIndex)
         lda     #$0000
         sep     #$20
@@ -81,6 +85,7 @@ NestC_Creature_BlackCreature:  ldx     a:ABS16(wSweepIndex)
         asl     a
         tax
         inc     a:ABS16(wSurfaceStateCountRed),x
+        ; a black egg (flags < 8) here just vanishes
         lda     a:ABS16(wNestCreatureFlags)
         cmp     #$0008
         bcs     NestC_Creature_NotEgg
@@ -107,6 +112,7 @@ NestC_Creature_BlackCreature:  ldx     a:ABS16(wSweepIndex)
         rep     #$20
         .a16
         rtl
+        ; flags > $6F: a fight cloud owned by the black side
 NestC_Creature_NotEgg:  lda     a:ABS16(wNestCreatureFlags)
         cmp     #$006F
         beq     NestC_Creature_NotIntruder
@@ -115,6 +121,7 @@ NestC_Creature_NotEgg:  lda     a:ABS16(wNestCreatureFlags)
         ldy     a:ABS16(wNestCreatureY)
         jsl     NestC_Intruder
         rtl
+        ; occupant $81-$E7 (a red ant) on its cell is a target
 NestC_Creature_NotIntruder:  ldx     a:ABS16(wNestCreatureCellIndex)
         lda     #$0000
         sep     #$20
@@ -142,12 +149,14 @@ NestC_Creature_FindTarget:  ldx     a:ABS16(wNestCreatureX)
         bpl     NestC_Creature_TargetFound
         jmp     NestC_Creature_NoTarget
 
+        ; occupant > $DF (queen head kinds): remove it from the table first
 NestC_Creature_TargetFound:  lda     a:ABS16(wNestCreatureAheadOccupant)
         cmp     #$00DF
         beq     NestC_Creature_GrabOrFight
         bcc     NestC_Creature_GrabOrFight
         lda     a:ABS16(wNestCreatureTargetSlot)
         jsl     NestC_Remove
+        ; a red egg (< $88): grab it and become a food carrier (not counted)
 NestC_Creature_GrabOrFight:  lda     a:ABS16(wNestCreatureAheadOccupant)
         cmp     #$0088
         bcs     NestC_Creature_FightTarget
@@ -166,6 +175,7 @@ NestC_Creature_GrabOrFight:  lda     a:ABS16(wNestCreatureAheadOccupant)
         rep     #$20
         .a16
         rtl
+        ; otherwise fight: the winner's flags go into our aux, we become a fight cloud
 NestC_Creature_FightTarget:  ldx     a:ABS16(wNestCreatureTargetSlot)
         lda     #$0000
         sep     #$20
@@ -195,6 +205,8 @@ NestC_Creature_FightTarget:  ldx     a:ABS16(wNestCreatureTargetSlot)
         rep     #$20
         .a16
         rtl
+        ; no target: commanded (6) with the yellow ant in the red nest -> steal food;
+        ; raider (7) steals food; others wander
 NestC_Creature_NoTarget:  lda     a:ABS16(wNestCreatureState)
         cmp     #$0006
         bne     NestC_Creature_NotCommanded
@@ -226,13 +238,13 @@ NestC_Creature_Wander:  ldx     a:ABS16(wNestCreatureX)
 ; Red-nest twin of NestB_DoWander.
 NestC_DoWander:
         lda     a:ABS16(wNestCreatureX)
-        sta     a:ABS16(wNestBDoWanderArgA)
+        sta     a:ABS16(wNestDoWanderArgX)
         lda     a:ABS16(wNestCreatureY)
-        sta     a:ABS16(wNestBDoWanderArgY)
+        sta     a:ABS16(wNestDoWanderArgY)
         lda     a:ABS16(wNestCreatureFlags)
-        sta     a:ABS16(wNestBDoWanderArgFlags)
+        sta     a:ABS16(wNestDoWanderArgFlags)
         lda     a:ABS16(wNestCreatureKind)
-        sta     a:ABS16(wNestBDoWanderArgCaste)
+        sta     a:ABS16(wNestDoWanderArgCaste)
         jsl     NestCSt0_Wander
         rtl
 NestC_DoWander_BadState:  lda     a:ABS16(wNestCreatureState)
@@ -246,13 +258,13 @@ NestC_DoWander_BadState:  lda     a:ABS16(wNestCreatureState)
 ; Red-nest twin of NestB_DoNurse.
 NestC_DoNurse:
         lda     a:ABS16(wNestCreatureX)
-        sta     a:ABS16(wNestBDoNurseArgA)
+        sta     a:ABS16(wNestDoNurseArgX)
         lda     a:ABS16(wNestCreatureY)
-        sta     a:ABS16(wNestBDoNurseArgY)
+        sta     a:ABS16(wNestDoNurseArgY)
         lda     a:ABS16(wNestCreatureFlags)
-        sta     a:ABS16(wNestBDoNurseArgFlags)
+        sta     a:ABS16(wNestDoNurseArgFlags)
         lda     a:ABS16(wNestCreatureKind)
-        sta     a:ABS16(wNestBDoNurseArgKind)
+        sta     a:ABS16(wNestDoNurseArgKind)
         jsl     NestCSt1_Nurse
         rtl
 ; Red-nest twin of NestB_DoStoreFood.
@@ -265,13 +277,13 @@ NestC_DoStoreFood:
 ; Red-nest twin of NestB_DoDig.
 NestC_DoDig:
         lda     a:ABS16(wNestCreatureX)
-        sta     a:ABS16(wNestBDoDigArgA)
+        sta     a:ABS16(wNestDoDigArgX)
         lda     a:ABS16(wNestCreatureY)
-        sta     a:ABS16(wNestBDoDigArgY)
+        sta     a:ABS16(wNestDoDigArgY)
         lda     a:ABS16(wNestCreatureFlags)
-        sta     a:ABS16(wNestBDoDigArgFlags)
+        sta     a:ABS16(wNestDoDigArgFlags)
         lda     a:ABS16(wNestCreatureKind)
-        sta     a:ABS16(wNestBDoDigArgCaste)
+        sta     a:ABS16(wNestDoDigArgCaste)
         jsl     NestCSt4_Dig
         rtl
 ; Red-nest twin of NestB_DoDefault.
@@ -290,13 +302,13 @@ NestC_DoEgg:
 ; Red-nest twin of NestB_DoQueen.
 NestC_DoQueen:
         lda     a:ABS16(wNestCreatureX)
-        sta     a:ABS16(wNestBDoQueenArgA)
+        sta     a:ABS16(wNestDoQueenArgX)
         lda     a:ABS16(wNestCreatureY)
-        sta     a:ABS16(wNestBDoQueenArgY)
+        sta     a:ABS16(wNestDoQueenArgY)
         lda     a:ABS16(wNestCreatureKind)
-        sta     a:ABS16(wNestBDoQueenArgKind)
+        sta     a:ABS16(wNestDoQueenArgKind)
         lda     a:ABS16(wNestCreatureFlags)
-        sta     a:ABS16(wNestBDoQueenArgFlags)
+        sta     a:ABS16(wNestDoQueenArgFlags)
         jsl     NestCSt9_Queen
         rtl
 ; Red-nest twin of NestB_DoFight.
@@ -315,14 +327,15 @@ NestC_DoRest:
 ; Red-nest twin of NestB_DoBreeder.
 NestC_DoBreeder:
         lda     a:ABS16(wNestCreatureX)
-        sta     a:ABS16(wNestBDoWanderArgA)
+        sta     a:ABS16(wNestDoWanderArgX)
         lda     a:ABS16(wNestCreatureY)
-        sta     a:ABS16(wNestBDoWanderArgY)
+        sta     a:ABS16(wNestDoWanderArgY)
         lda     a:ABS16(wNestCreatureFlags)
-        sta     a:ABS16(wNestBDoWanderArgFlags)
+        sta     a:ABS16(wNestDoWanderArgFlags)
         lda     a:ABS16(wNestCreatureKind)
-        sta     a:ABS16(wNestBDoWanderArgCaste)
+        sta     a:ABS16(wNestDoWanderArgCaste)
         jsl     NestCSt0_Wander
+        ; breeder (14): once the red breeding season passes 100 -> state 15 (fly out)
         lda     a:ABS16(wBreedSeasonRed)
         cmp     #$0064
         beq     NestC_DoBreeder_Done
@@ -365,6 +378,7 @@ NestC_StateTable:
         .addr   NestC_DoDrowning         ; 17
 ; Red-nest twin of NestSt7_TakeStoredFood.
 NestCSt7_TakeStoredFood:
+        ; only acts on a food-store tile ($10-$13)
         sta     a:ABS16(wNestSt7TakeStoredFoodArgA)
         stx     a:ABS16(wNestSt7TakeStoredFoodArgX)
         sty     a:ABS16(wNestSt7TakeStoredFoodArgY)
@@ -381,6 +395,7 @@ NestCSt7_TakeStoredFood:
         cmp     #$0013
         beq     NestCSt7_TakeStoredFood_AtStore
         bcs     NestCSt7_TakeStoredFood_NotStore
+        ; take one unit, become a carrier (state 3, kind+1)
 NestCSt7_TakeStoredFood_AtStore:  ldx     a:ABS16(wNestSt7TakeStoredFoodArgX)
         ldy     a:ABS16(wNestSt7TakeStoredFoodArgY)
         jsl     NestC_TakeFood
@@ -397,6 +412,7 @@ NestCSt7_TakeStoredFood_AtStore:  ldx     a:ABS16(wNestSt7TakeStoredFoodArgX)
         rep     #$20
         .a16
         rtl
+        ; not on food: turn up to +-1 from the heading and try a step
 NestCSt7_TakeStoredFood_NotStore:  lda     a:ABS16(wNestSt7TakeStoredFoodArgA)
         and     #$0007
         sta     a:ABS16(wNestSt7TakeStoredFoodDir)
@@ -413,6 +429,7 @@ NestCSt7_TakeStoredFood_NotStore:  lda     a:ABS16(wNestSt7TakeStoredFoodArgA)
         jsl     NestC_TryStep
         cmp     #$0000
         bne     NestCSt7_TakeStoredFood_Done
+        ; blocked: follow the exit gradient down (random if none)
         ldx     a:ABS16(wNestSt7TakeStoredFoodArgX)
         ldy     a:ABS16(wNestSt7TakeStoredFoodArgY)
         lda     a:ABS16(wNestSt7TakeStoredFoodArgA)
@@ -431,6 +448,7 @@ NestCSt7_TakeStoredFood_HaveDir:  ldx     a:ABS16(wNestSt7TakeStoredFoodArgX)
         jsl     NestC_TryStep
         cmp     #$0000
         bne     NestCSt7_TakeStoredFood_Done
+        ; still stuck: become state 1 and re-mark its own cell
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
         .a8
@@ -535,6 +553,7 @@ NestCSt7_Wander:
         sta     a:ABS16(wNestSt7WanderArgA)
         stx     a:ABS16(wNestSt7WanderArgX)
         sty     a:ABS16(wNestSt7WanderArgY)
+        ; climb the exit gradient (A=8: no back heading to skip); random if none
         lda     #$0008
         jsl     NestC_FindDir
         sta     a:ABS16(wNestSt7WanderDir)
@@ -595,6 +614,7 @@ NestCSt13_Rest_NotBlocked:  ldx     a:ABS16(wNestSt13RestArgX)
         sta     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
+        ; every 16 frames: pick a new state for its kind
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$000F
@@ -624,6 +644,7 @@ NestCSt13_Rest_NotBlocked:  ldx     a:ABS16(wNestSt13RestArgX)
 NestCSt13_Rest_Done:  rtl
 ; Red-nest twin of NestSt17_Drowning.
 NestCSt17_Drowning:
+        ; dry tile (< $14): out of the water, pick a new state
         sta     a:ABS16(wNestSt17DrowningArgA)
         stx     a:ABS16(wNestSt17DrowningArgX)
         sty     a:ABS16(wNestSt17DrowningArgY)
@@ -650,6 +671,7 @@ NestCSt17_Drowning:
         rep     #$20
         .a16
         rtl
+        ; flooded: heading jitters by -1..+1
 NestCSt17_Drowning_Flooded:  lda     a:ABS16(wNestSt17DrowningArgA)
         dec     a
         sta     a:ABS16(wNestSt17DrowningDir)
@@ -670,6 +692,7 @@ NestCSt17_Drowning_Flooded:  lda     a:ABS16(wNestSt17DrowningArgA)
         sta     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
+        ; 1 in 100: it drowns; count by colony
         lda     #$0064
         jsl     Rand
         bne     NestCSt17_Drowning_Done
@@ -696,11 +719,12 @@ NestCSt17_Drowning_CountBlack:  inc     a:ABS16(wStatRedDrowned)     ; black cre
 NestCSt17_Drowning_Done:  rtl
 ; Red-nest twin of NestSt0_Wander.
 NestCSt0_Wander:
+        ; every 32 frames: pick a new state for its kind
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$001F
         bne     NestCSt0_Wander_NoRepick
-        lda     a:ABS16(wNestBDoWanderArgCaste)
+        lda     a:ABS16(wNestDoWanderArgCaste)
         jsl     PickNextState_Red
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
@@ -708,31 +732,32 @@ NestCSt0_Wander:
         sta     a:ABS16(wRedNestState),x
         rep     #$20
 NestCSt0_Wander_NoRepick:  .a16
-        ldx     a:ABS16(wNestBDoWanderArgA)
-        ldy     a:ABS16(wNestBDoWanderArgY)
-        lda     a:ABS16(wNestBDoWanderArgFlags)
+        ldx     a:ABS16(wNestDoWanderArgX)
+        ldy     a:ABS16(wNestDoWanderArgY)
+        lda     a:ABS16(wNestDoWanderArgFlags)
         jsl     NestC_CheckBlocked
         cmp     #$0000
         beq     NestCSt0_Wander_NotBlocked
         rtl
-NestCSt0_Wander_NotBlocked:  lda     a:ABS16(wNestBDoWanderArgFlags)
+NestCSt0_Wander_NotBlocked:  lda     a:ABS16(wNestDoWanderArgFlags)
         and     #$0007
-        ldx     a:ABS16(wNestBDoWanderArgA)
-        ldy     a:ABS16(wNestBDoWanderArgY)
+        ldx     a:ABS16(wNestDoWanderArgX)
+        ldy     a:ABS16(wNestDoWanderArgY)
         jsl     NestC_TryStep
         cmp     #$0000
         bne     NestCSt0_Wander_Done
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0007
-        ldx     a:ABS16(wNestBDoWanderArgA)
-        ldy     a:ABS16(wNestBDoWanderArgY)
+        ldx     a:ABS16(wNestDoWanderArgX)
+        ldy     a:ABS16(wNestDoWanderArgY)
         jsl     NestC_TryStep
 NestCSt0_Wander_Done:  rtl
 ; Red-nest twin of NestB_Intruder.
 NestC_Intruder:
-        stx     a:ABS16(wNestBIntruderArgX)
-        sty     a:ABS16(wNestBIntruderArgY)
+        ; spin the cloud: random heading in the low 3 bits
+        stx     a:ABS16(wNestIntruderArgX)
+        sty     a:ABS16(wNestIntruderArgY)
         jsl     MapIndex64
         stx     a:ABS16(wNestIntruderMapIdx)
         ldx     a:ABS16(wSweepIndex)
@@ -751,6 +776,7 @@ NestC_Intruder:
         sta     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
+        ; every 16 frames the cloud resolves
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$000F
@@ -766,6 +792,7 @@ NestC_Intruder:
         sta     a:ABS16(wRedNestFlags),x
         rep     #$20
         .a16
+        ; a queen head (kind 12) winner also respawns its tail (bug: reads stale args)
         and     #$007F
         lsr     a
         lsr     a
@@ -774,6 +801,7 @@ NestC_Intruder:
         bne     NestC_Intruder_NotQueenKind
         lda     a:ABS16(wSweepIndex)
         jsl     NestC_SpawnOffspring
+        ; black winner -> raider (state 7)
 NestC_Intruder_NotQueenKind:  ldx     a:ABS16(wSweepIndex)
         lda     #$0000
         sep     #$20
@@ -790,6 +818,7 @@ NestC_Intruder_NotQueenKind:  ldx     a:ABS16(wSweepIndex)
         rep     #$20
         .a16
         bra     NestC_Intruder_StateSet
+        ; red winner: state from NestC_IntruderStateByKind
 NestC_Intruder_Red:  ldx     a:ABS16(wSweepIndex)
         lda     #$0000
         sep     #$20
@@ -830,6 +859,7 @@ NestC_CheckBlocked:
         rep     #$20
         .a16
         sta     a:ABS16(wNestCheckBlockedOccupant)
+        ; a black ant ($08-$67) there: fight it
         cmp     #$0007
         beq     NestC_CheckBlocked_NoCreature
         bcc     NestC_CheckBlocked_NoCreature
@@ -839,15 +869,16 @@ NestC_CheckBlocked:
         ldy     a:ABS16(wNestCheckBlockedArgY)
         lda     a:ABS16(wNestCheckBlockedOccupant)
         jsl     NestC_FindCreatureAt
-        sta     a:ABS16(wNestCCheckBlockedTemp0)
+        sta     a:ABS16(wNestCheckBlockedTargetSlot)
         cmp     #$0000
         bmi     NestC_CheckBlocked_NotBlocked
+        ; resolve: the target slot becomes a fight cloud holding the winner
         ldx     a:ABS16(wNestCheckBlockedArgA)
         lda     a:ABS16(wNestCheckBlockedOccupant)
         jsl     FightWinner
-        sta     a:ABS16(wNestCCheckBlockedTemp1)
-        ldx     a:ABS16(wNestCCheckBlockedTemp0)
-        lda     a:ABS16(wNestCCheckBlockedTemp1)
+        sta     a:ABS16(wNestCheckBlockedWinner)
+        ldx     a:ABS16(wNestCheckBlockedTargetSlot)
+        lda     a:ABS16(wNestCheckBlockedWinner)
         sep     #$20
         .a8
         sta     a:ABS16(wRedNestAux),x
@@ -864,6 +895,7 @@ NestC_CheckBlocked:
         .a16
         lda     #$0001
         rtl
+        ; no black ant: a yellow ant there while the player is black -> fight it
 NestC_CheckBlocked_NoCreature:  jsl     ::Bank03::IsYellowAntCell
         cmp     #$0000
         beq     NestC_CheckBlocked_NotBlocked
@@ -878,6 +910,7 @@ NestC_CheckBlocked_NotBlocked:  lda     #$0000
         rtl
 ; Red-nest twin of NestB_DepositFood.
 NestC_DepositFood:
+        ; $01,s = result (0 = not stored)
         pha
         lda     #$0000
         sta     $01,s
@@ -885,6 +918,7 @@ NestC_DepositFood:
         lda     #$0000
         sep     #$20
         .a8
+        ; not a store yet (< $10): start a pile at $10
         lda     a:ABS16(wRedNestTerrain),x
         cmp     #$10
         bcs     NestC_DepositFood_NotStore
@@ -893,11 +927,13 @@ NestC_DepositFood:
         lda     #$01
         sta     $01,s
         bra     NestC_DepositFood_CheckCarrying
+        ; a pile below $13: grow it
 NestC_DepositFood_NotStore:  cmp     #$13
         bcs     NestC_DepositFood_CheckCarrying
         inc     a:ABS16(wRedNestTerrain),x
         lda     #$01
         sta     $01,s
+        ; count the food and clear the carry bit (kind 3 -> 2)
 NestC_DepositFood_CheckCarrying:  rep     #$20
         .a16
         inc     a:ABS16(wRedNestFood)
@@ -921,6 +957,7 @@ NestC_DepositFood_Done:  lda     $01,s
 NestCSt8_Egg:
         stx     a:ABS16(wNestSt8EggArgX)
         sty     a:ABS16(wNestSt8EggArgY)
+        ; age step: every 32 ticks while the colony is tiny, else every 128
         ldx     a:ABS16(wSweepIndex)
         lda     #$0000
         sep     #$20
@@ -937,16 +974,19 @@ NestCSt8_Egg_FewAnts:  lda     #$001F
         bra     NestCSt8_Egg_HaveRate
 NestCSt8_Egg_ManyAnts:  lda     #$007F
 NestCSt8_Egg_HaveRate:  sta     a:ABS16(wNestSt8EggRateMask)
+        ; default: no caste (stays an egg)
         lda     #$FFFF
         sta     a:ABS16(wNestSt8EggCaste)
         lda     a:ABS16(wSimTick)
         and     a:ABS16(wNestSt8EggRateMask)
         bne     NestCSt8_Egg_Done
+        ; age++; hatch at 8
         inc     a:ABS16(wNestSt8EggFlags)
         lda     a:ABS16(wNestSt8EggFlags)
         and     #$000F
         cmp     #$0008
         bne     NestCSt8_Egg_Done
+        ; hatch: kind = RedEggKindByRow[wRedBehaviorRow][Rand 0-7] (Scenario table in mode 1)
         lda     a:ABS16(wRedBehaviorRow)
         and     #$0007
         asl     a
@@ -966,6 +1006,7 @@ NestCSt8_Egg_HaveRate:  sta     a:ABS16(wNestSt8EggRateMask)
         lda     f:RedEggKindByRow,x
         bra     NestCSt8_Egg_HaveKind
 NestCSt8_Egg_Scenario:  lda     f:RedEggKindByRowScenario,x
+        ; flags = kind*8 + $82 (red, heading 2), state from PickNextState_Red
 NestCSt8_Egg_HaveKind:  sta     a:ABS16(wNestSt8EggCaste)
         asl     a
         asl     a
@@ -1013,19 +1054,22 @@ RedEggKindByRowScenario:
         .word   $0002, $0002, $0002, $0002, $0002, $0002, $0002, $0006
 ; Red-nest twin of NestSt9_Queen.
 NestCSt9_Queen:
-        ldx     a:ABS16(wNestBDoQueenArgA)
-        ldy     a:ABS16(wNestBDoQueenArgY)
+        ; the queen's tail (kind 13) only follows the head
+        ldx     a:ABS16(wNestDoQueenArgX)
+        ldy     a:ABS16(wNestDoQueenArgY)
         jsl     MapIndex64
         stx     a:ABS16(wNestSt9QueenCellIndex)
-        lda     a:ABS16(wNestBDoQueenArgKind)
+        lda     a:ABS16(wNestDoQueenArgKind)
         cmp     #$000C
         beq     NestCSt9_Queen_QueenHead
         jmp     NestCSt9_Queen_NotHead
 
+        ; head: acts once every 64 frames
 NestCSt9_Queen_QueenHead:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$003F
         bne     NestCSt9_Queen_NoMove
+        ; no colony energy: the queen dies
         lda     a:ABS16(wRedColonyEnergy)
         bne     NestCSt9_Queen_HaveEnergy
         ldx     a:ABS16(wSweepIndex)
@@ -1038,9 +1082,9 @@ NestCSt9_Queen_QueenHead:  lda     f:LOWRAM(wFrameCounter)
         .a16
         rtl
 NestCSt9_Queen_HaveEnergy:
-        ldx     a:ABS16(wNestBDoQueenArgA)
-        ldy     a:ABS16(wNestBDoQueenArgY)
-        lda     a:ABS16(wNestBDoQueenArgFlags)
+        ldx     a:ABS16(wNestDoQueenArgX)
+        ldy     a:ABS16(wNestDoQueenArgY)
+        lda     a:ABS16(wNestDoQueenArgFlags)
         jsl     NestC_MoveToTarget
         cmp     #$0000
         beq     NestCSt9_Queen_NoMove
@@ -1054,11 +1098,12 @@ NestCSt9_Queen_NoMove:
         rep     #$20
         .a16
         sta     a:ABS16(wNestSt9QueenFlags)
-        ldx     a:ABS16(wNestBDoQueenArgA)
-        ldy     a:ABS16(wNestBDoQueenArgY)
+        ldx     a:ABS16(wNestDoQueenArgX)
+        ldy     a:ABS16(wNestDoQueenArgY)
         jsl     NestC_CheckBehind
         cmp     #$0000
         beq     NestCSt9_Queen_NotBehind
+        ; tail lost: the head goes too (wRedQueenInNest = -1, not dec as in black)
         lda     #$0000
         sta     a:ABS16(wNestSt9QueenFlags)
         ldx     a:ABS16(wSweepIndex)
@@ -1078,8 +1123,9 @@ NestCSt9_Queen_NotBehind:
         rep     #$20
         .a16
         rtl
+        ; tail (kind 13): re-mark the cell
 NestCSt9_Queen_NotHead:
-        lda     a:ABS16(wNestBDoQueenArgKind)
+        lda     a:ABS16(wNestDoQueenArgKind)
         cmp     #$000D
         beq     NestCSt9_Queen_QueenTail
         jmp     NestCSt9_Queen_Done
@@ -1098,10 +1144,11 @@ NestCSt9_Queen_QueenTail:
         sta     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
+        ; head gone: the tail vanishes as well
         lda     a:ABS16(wRedQueenInNest)
         beq     NestCSt9_Queen_MaybeLay
-        ldx     a:ABS16(wNestBDoQueenArgA)
-        ldy     a:ABS16(wNestBDoQueenArgY)
+        ldx     a:ABS16(wNestDoQueenArgX)
+        ldy     a:ABS16(wNestDoQueenArgY)
         lda     a:ABS16(wNestSt9QueenFlags)
         jsl     NestC_CheckAhead
         cmp     #$0000
@@ -1116,19 +1163,20 @@ NestCSt9_Queen_QueenTail:
         rep     #$20
         .a16
         bra     NestCSt9_Queen_Done
+        ; the lay cell is one step behind the tail
 NestCSt9_Queen_MaybeLay:
-        lda     a:ABS16(wNestBDoQueenArgFlags)
+        lda     a:ABS16(wNestDoQueenArgFlags)
         and     #$0007
         eor     #$0004
         asl     a
         tax
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wNestBDoQueenArgA)
+        adc     a:ABS16(wNestDoQueenArgX)
         sta     a:ABS16(wNestSt9QueenLayX)
         lda     f:::Bank02::HeadingDY,x
         clc
-        adc     a:ABS16(wNestBDoQueenArgY)
+        adc     a:ABS16(wNestDoQueenArgY)
         sta     a:ABS16(wNestSt9QueenLayY)
         tay
         ldx     a:ABS16(wNestSt9QueenLayX)
@@ -1139,6 +1187,7 @@ NestCSt9_Queen_MaybeLay:
         sta     a:ABS16(wRedQueenLayX)
         lda     a:ABS16(wNestSt9QueenLayY)
         sta     a:ABS16(wRedQueenLayY)
+        ; every 16 ticks, Rand(128) < energy: lay an egg and pay for it
         lda     a:ABS16(wSimTick)
         and     #$000F
         bne     NestCSt9_Queen_Done
@@ -1156,21 +1205,23 @@ NestCSt9_Queen_MaybeLay:
 NestCSt9_Queen_Done:  rtl
 ; Red-nest twin of NestB_MoveToTarget.
 NestC_MoveToTarget:
+        ; set up Nest_StepToward on layer 3 (red nest), target = dug centroid
         sta     a:ABS16(wNestBMoveToTargetArgA)
         stx     a:ABS16(wNestBMoveToTargetArgX)
-        stx     a:ABS16(wNestCMoveToTargetArgX)
+        stx     a:ABS16(wNestStepTowardArgX)
         sty     a:ABS16(wNestBMoveToTargetArgY)
-        sty     a:ABS16(wNestCMoveToTargetArgY)
+        sty     a:ABS16(wNestStepTowardArgY)
         lda     #$0003
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     a:ABS16(wRedDugCentroidX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wRedDugCentroidY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     Nest_StepToward
         sta     a:ABS16(wNestBMoveToTargetDir)
         cmp     #$0000
         bpl     NestC_MoveToTarget_Stepping
+        ; -1: arrived; -2: random heading
         cmp     #$FFFF
         bne     NestC_MoveToTarget_HaveDir
         lda     #$0000
@@ -1202,6 +1253,7 @@ NestC_MoveToTarget_TryStep:  ldx     a:ABS16(wNestBMoveToTargetArgX)
         bne     NestC_MoveToTarget_Moved
         jmp     NestC_MoveToTarget_Blocked
 
+        ; moved: clear the cell behind it (where the tail was)
 NestC_MoveToTarget_Moved:  lda     a:ABS16(wNestBMoveToTargetArgA)
         and     #$0007
         eor     #$0004
@@ -1223,6 +1275,7 @@ NestC_MoveToTarget_Moved:  lda     a:ABS16(wNestBMoveToTargetArgA)
         stz     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
+        ; find the tail (kind 13, $68+heading) there and pull it into the head's old cell
         ldx     a:ABS16(wNestBMoveToTargetBehindX)
         ldy     a:ABS16(wNestBMoveToTargetBehindY)
         lda     a:ABS16(wNestBMoveToTargetArgA)
@@ -1271,6 +1324,7 @@ NestC_MoveToTarget_Blocked:  lda     #$0000
 ; Red-nest twin of NestB_SpawnOffspring (same argument mismatch).
 NestC_SpawnOffspring:
         pha
+        ; child flags = parent flags + 8 (next kind)
         tax
         lda     #$0000
         sep     #$20
@@ -1294,6 +1348,7 @@ NestC_SpawnOffspring:
         rep     #$20
         .a16
         sta     a:ABS16(wSpawnY)
+        ; place it one step behind the parent, state 9 (queen), aux 0
         lda     $01,s
         and     #$0007
         eor     #$0004
@@ -1340,39 +1395,41 @@ NestC_Remove:
 ; Red-nest twin of NestB_CheckAhead.
 NestC_CheckAhead:
         sta     a:ABS16(wQueenPartnerGoneArgA)
-        stx     a:ABS16(wNestBCheckAheadArgX)
-        sty     a:ABS16(wNestBCheckAheadArgY)
+        stx     a:ABS16(wNestCheckAheadArgX)
+        sty     a:ABS16(wNestCheckAheadArgY)
         and     #$0007
         asl     a
         tax
         lda     f:::Bank02::HeadingDY,x
         clc
-        adc     a:ABS16(wNestBCheckAheadArgY)
-        sta     a:ABS16(wNestBCheckAheadY)
+        adc     a:ABS16(wNestCheckAheadArgY)
+        sta     a:ABS16(wNestCheckAheadY)
         tay
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wNestBCheckAheadArgX)
-        sta     a:ABS16(wNestBCheckAheadX)
+        adc     a:ABS16(wNestCheckAheadArgX)
+        sta     a:ABS16(wNestCheckAheadX)
         tax
+        ; the head's flags = tail flags - 8
         lda     a:ABS16(wQueenPartnerGoneArgA)
         sec
         sbc     #$0008
-        sta     a:ABS16(wNestBCheckAheadMarker)
+        sta     a:ABS16(wNestCheckAheadMarker)
         jsl     MapIndex64
+        ; head's marker in that cell, or its slot nearby -> 0 (linked)
         lda     #$0000
         sep     #$20
         .a8
         lda     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBCheckAheadMarker)
+        cmp     a:ABS16(wNestCheckAheadMarker)
         bne     NestC_CheckAhead_CheckCreature
         lda     #$0000
         rtl
-NestC_CheckAhead_CheckCreature:  ldx     a:ABS16(wNestBCheckAheadX)
-        ldy     a:ABS16(wNestBCheckAheadY)
-        lda     a:ABS16(wNestBCheckAheadMarker)
+NestC_CheckAhead_CheckCreature:  ldx     a:ABS16(wNestCheckAheadX)
+        ldy     a:ABS16(wNestCheckAheadY)
+        lda     a:ABS16(wNestCheckAheadMarker)
         jsl     NestC_FindCreatureAt
         cmp     #$0000
         bmi     NestC_CheckAhead_Clear
@@ -1382,7 +1439,7 @@ NestC_CheckAhead_Clear:  lda     #$0001
         rtl
 ; Red-nest twin of NestB_CheckBehind.
 NestC_CheckBehind:
-        sta     a:ABS16(wNestBCheckBehindArgA)
+        sta     a:ABS16(wNestCheckBehindArgA)
         stx     a:ABS16(wSteerCommandBlackArgX)
         sty     a:ABS16(wSteerCommandBlackArgY)
         and     #$0007
@@ -1392,32 +1449,34 @@ NestC_CheckBehind:
         lda     f:::Bank02::HeadingDY,x
         clc
         adc     a:ABS16(wSteerCommandBlackArgY)
-        sta     a:ABS16(wNestBCheckBehindY)
+        sta     a:ABS16(wNestCheckBehindY)
         tay
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wSteerCommandBlackArgX)
-        sta     a:ABS16(wNestBCheckBehindX)
+        sta     a:ABS16(wNestCheckBehindX)
         tax
-        lda     a:ABS16(wNestBCheckBehindArgA)
+        ; the tail's flags = head flags + 8
+        lda     a:ABS16(wNestCheckBehindArgA)
         clc
         adc     #$0008
-        sta     a:ABS16(wNestBCheckBehindMarker)
+        sta     a:ABS16(wNestCheckBehindMarker)
         jsl     MapIndex64
+        ; tail's marker there, or its slot -> 0 (linked)
         lda     #$0000
         sep     #$20
         .a8
         lda     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBCheckBehindMarker)
+        cmp     a:ABS16(wNestCheckBehindMarker)
         bne     NestC_CheckBehind_CheckCreature
         lda     #$0000
         rtl
 NestC_CheckBehind_CheckCreature:
-        ldx     a:ABS16(wNestBCheckBehindX)
-        ldy     a:ABS16(wNestBCheckBehindY)
-        lda     a:ABS16(wNestBCheckBehindMarker)
+        ldx     a:ABS16(wNestCheckBehindX)
+        ldy     a:ABS16(wNestCheckBehindY)
+        lda     a:ABS16(wNestCheckBehindMarker)
         jsl     NestC_FindCreatureAt
         cmp     #$0000
         bmi     NestC_CheckBehind_Clear
@@ -1426,7 +1485,7 @@ NestC_CheckBehind_CheckCreature:
 NestC_CheckBehind_Clear:
         lda     #$0001
         rtl
-; Red-nest twin of Nest_TryStep.
+; Red-nest twin of Nest_TryStep, without the yellow-ant JoinRecruits check.
 NestC_TryStep:
         sta     a:ABS16(wNestTryStepArgA)
         stx     a:ABS16(wNestTryStepArgX)
@@ -1436,6 +1495,7 @@ NestC_TryStep:
         lda     a:ABS16(wNestTryStepArgA)
         asl     a
         tax
+        ; off the map (x > 63 or < 0, y > 63) -> 0
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wNestTryStepArgX)
@@ -1501,20 +1561,23 @@ NestC_TryStep_Open:  ldx     a:ABS16(wSweepIndex)
         .a16
         lda     #$0001
         rtl
-; Red-nest twin of NestSt1_Nurse.
+; Red-nest nurse (state 1), simpler than NestSt1_Nurse: kind 2 picks up an egg on its cell and turns
+; kind 1; kind 1 carries it down the exit gradient and lays it back (Queen_LayEggRed) on a non-store
+; tile, then repicks. No aux bookkeeping.
 NestCSt1_Nurse:
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
         jsl     MapIndex64
         stx     a:ABS16(wNestSt1NurseCellIndex)
-        lda     a:ABS16(wNestBDoNurseArgFlags)
+        lda     a:ABS16(wNestDoNurseArgFlags)
         and     #$0007
         sta     a:ABS16(wNestSt1NurseArgA)
-        lda     a:ABS16(wNestBDoNurseArgKind)
+        lda     a:ABS16(wNestDoNurseArgKind)
         cmp     #$0001
         beq     NestCSt1_Nurse_Kind1
         jmp     NestCSt1_Nurse_NotKind1
 
+        ; kind 1 (carrying an egg): every 4 frames, off a food store, put it down here
 NestCSt1_Nurse_Kind1:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0003
@@ -1539,11 +1602,11 @@ NestCSt1_Nurse_Kind1:  lda     f:LOWRAM(wFrameCounter)
         sta     a:ABS16(wRedNestOccupancy),x
         rep     #$20
         .a16
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
         lda     #$0082
         jsl     Queen_LayEggRed
-        lda     a:ABS16(wNestBDoNurseArgKind)
+        lda     a:ABS16(wNestDoNurseArgKind)
         jsl     PickNextState_Red
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
@@ -1553,13 +1616,14 @@ NestCSt1_Nurse_Kind1:  lda     f:LOWRAM(wFrameCounter)
         rep     #$20
         .a16
         rtl
+        ; else carry it down the exit gradient (random heading 1 frame in 4)
 NestCSt1_Nurse_NoLayEgg:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0003
         beq     NestCSt1_Nurse_RandomHeading
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
-        lda     a:ABS16(wNestBDoNurseArgFlags)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
+        lda     a:ABS16(wNestDoNurseArgFlags)
         and     #$0007
         jsl     NestC_FollowGradient
         sta     a:ABS16(wNestSt1NurseArgA)
@@ -1580,6 +1644,7 @@ NestCSt1_Nurse_NotKind1:  cmp     #$0002
         beq     NestCSt1_Nurse_Kind2
         jmp     NestCSt1_Nurse_OtherKind
 
+        ; every 4 frames: an egg (< 8) on its cell -> pick it up (becomes kind 1)
 NestCSt1_Nurse_Kind2:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0003
@@ -1596,8 +1661,8 @@ NestCSt1_Nurse_Kind2:  lda     f:LOWRAM(wFrameCounter)
         and     #$007F
         cmp     #$0008
         bcs     NestCSt1_Nurse_NothingToPick
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
         lda     a:ABS16(wNestSt1NurseTemp3)
         jsl     NestC_FindCreatureAt
         sta     a:ABS16(wNestSt1NurseFoundSlot)
@@ -1614,16 +1679,18 @@ NestCSt1_Nurse_Kind2:  lda     f:LOWRAM(wFrameCounter)
         rep     #$20
         .a16
         rtl
+        ; nothing to pick: Rand(100) < energy -> eat from the store
 NestCSt1_Nurse_NothingToPick:  lda     #$0064
         jsl     Rand
         cmp     a:ABS16(wRedColonyEnergy)
         bcs     NestCSt1_Nurse_NoEat
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
         jsl     NestC_EatStoredFood
         bra     NestCSt1_Nurse_Kind2Move
+        ; else pick a new state at once (black waits for frame & 15)
 NestCSt1_Nurse_NoEat:
-        lda     a:ABS16(wNestBDoNurseArgKind)
+        lda     a:ABS16(wNestDoNurseArgKind)
         tax
         jsl     PickNextState_Red
         ldx     a:ABS16(wSweepIndex)
@@ -1631,12 +1698,13 @@ NestCSt1_Nurse_NoEat:
         .a8
         sta     a:ABS16(wRedNestState),x
         rep     #$20
+        ; keep the heading, 1 frame in 4 random
 NestCSt1_Nurse_Kind2Move:  .a16
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0003
         beq     NestCSt1_Nurse_RandomHeading2
-        lda     a:ABS16(wNestBDoNurseArgFlags)
+        lda     a:ABS16(wNestDoNurseArgFlags)
         and     #$0007
         sta     a:ABS16(wNestSt1NurseArgA)
         bra     NestCSt1_Nurse_Kind2Done
@@ -1645,7 +1713,8 @@ NestCSt1_Nurse_RandomHeading2:  lda     f:LOWRAM(wFrameCounter)
         and     #$0007
         sta     a:ABS16(wNestSt1NurseArgA)
 NestCSt1_Nurse_Kind2Done:  bra     NestCSt1_Nurse_Step
-NestCSt1_Nurse_OtherKind:  lda     a:ABS16(wNestBDoNurseArgKind)
+        ; other kinds: just pick a new state
+NestCSt1_Nurse_OtherKind:  lda     a:ABS16(wNestDoNurseArgKind)
         jsl     PickNextState_Red
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
@@ -1653,14 +1722,14 @@ NestCSt1_Nurse_OtherKind:  lda     a:ABS16(wNestBDoNurseArgKind)
         sta     a:ABS16(wRedNestState),x
         rep     #$20
 NestCSt1_Nurse_Step:  .a16
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
         lda     a:ABS16(wNestSt1NurseArgA)
         jsl     NestC_TryStep
         cmp     #$0000
         bne     NestCSt1_Nurse_Done
-        ldx     a:ABS16(wNestBDoNurseArgA)
-        ldy     a:ABS16(wNestBDoNurseArgY)
+        ldx     a:ABS16(wNestDoNurseArgX)
+        ldy     a:ABS16(wNestDoNurseArgY)
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0007
@@ -1668,6 +1737,7 @@ NestCSt1_Nurse_Step:  .a16
 NestCSt1_Nurse_Done:  rtl
 ; Red-nest twin of NestB_EatStoredFood.
 NestC_EatStoredFood:
+        ; only on a food-store tile ($10-$13)
         jsl     MapIndex64
         lda     #$0000
         sep     #$20
@@ -1682,6 +1752,7 @@ NestC_EatStoredFood_MaybeStore:  cmp     #$0013
         beq     NestC_EatStoredFood_AtStore
         bcc     NestC_EatStoredFood_AtStore
         rtl
+        ; one unit less; the last unit ($10) leaves a random tunnel tile 0-7
 NestC_EatStoredFood_AtStore:  cmp     #$0010
         bne     NestC_EatStoredFood_HaveDir
         lda     f:LOWRAM(wFrameCounter)
@@ -1697,10 +1768,11 @@ NestC_EatStoredFood_SetDir:  sep     #$20
         lda     a:ABS16(wRedNestFood)
         beq     NestC_EatStoredFood_NoFood
         dec     a:ABS16(wRedNestFood)
-NestC_EatStoredFood_NoFood:  lda     a:ABS16(wRedFoodTimer)
+        ; every (population+soldiers)/16 meals (in steps of 5) -> energy +1, max 100
+NestC_EatStoredFood_NoFood:  lda     a:ABS16(wRedMealCounter)
         clc
         adc     #$0005
-        sta     a:ABS16(wRedFoodTimer)
+        sta     a:ABS16(wRedMealCounter)
         lda     a:ABS16(wRedPopulation)
         clc
         adc     a:ABS16(wRedSoldiers)
@@ -1708,9 +1780,9 @@ NestC_EatStoredFood_NoFood:  lda     a:ABS16(wRedFoodTimer)
         lsr     a
         lsr     a
         lsr     a
-        cmp     a:ABS16(wRedFoodTimer)
+        cmp     a:ABS16(wRedMealCounter)
         bcs     NestC_EatStoredFood_Done
-        stz     a:ABS16(wRedFoodTimer)
+        stz     a:ABS16(wRedMealCounter)
         lda     a:ABS16(wRedColonyEnergy)
         cmp     #$0064
         bcs     NestC_EatStoredFood_Done
@@ -1718,6 +1790,7 @@ NestC_EatStoredFood_NoFood:  lda     a:ABS16(wRedFoodTimer)
 NestC_EatStoredFood_Done:  rtl
 ; Red-nest twin of NestB_EatStoredFood2.
 NestC_EatStoredFood2:
+        ; no tile-range check: callers are on a store already
         jsl     MapIndex64
         lda     #$0000
         sep     #$20
@@ -1740,10 +1813,10 @@ NestC_EatStoredFood2_SetDir:  sep     #$20
         lda     a:ABS16(wRedNestFood)
         beq     NestC_EatStoredFood2_NoFood
         dec     a:ABS16(wRedNestFood)
-NestC_EatStoredFood2_NoFood:  lda     a:ABS16(wRedFoodTimer)
+NestC_EatStoredFood2_NoFood:  lda     a:ABS16(wRedMealCounter)
         clc
         adc     #$0005
-        sta     a:ABS16(wRedFoodTimer)
+        sta     a:ABS16(wRedMealCounter)
         lda     a:ABS16(wRedPopulation)
         clc
         adc     a:ABS16(wRedSoldiers)
@@ -1751,9 +1824,9 @@ NestC_EatStoredFood2_NoFood:  lda     a:ABS16(wRedFoodTimer)
         lsr     a
         lsr     a
         lsr     a
-        cmp     a:ABS16(wRedFoodTimer)
+        cmp     a:ABS16(wRedMealCounter)
         bcs     NestC_EatStoredFood2_Done
-        stz     a:ABS16(wRedFoodTimer)
+        stz     a:ABS16(wRedMealCounter)
         lda     a:ABS16(wRedColonyEnergy)
         cmp     #$0064
         bcs     NestC_EatStoredFood2_Done
@@ -1761,6 +1834,7 @@ NestC_EatStoredFood2_NoFood:  lda     a:ABS16(wRedFoodTimer)
 NestC_EatStoredFood2_Done:  rtl
 ; Red-nest twin of Nest_TakeFood.
 NestC_TakeFood:
+        ; one unit off the tile; $10 (last) becomes random tunnel 0-7
         jsl     MapIndex64
         lda     #$0000
         sep     #$20
@@ -1786,8 +1860,9 @@ NestC_TakeFood_SetDir:  sep     #$20
 NestC_TakeFood_Done:  rtl
 ; Red-nest twin of NestB_EnergyDrain.
 NestC_EnergyDrain:
-        dec     a:ABS16(wRedFoodTimer)
-        lda     a:ABS16(wRedFoodTimer)
+        ; timer runs out: reload with population/32 and drain one energy
+        dec     a:ABS16(wRedMealCounter)
+        lda     a:ABS16(wRedMealCounter)
         bpl     NestC_EnergyDrain_Done
         lda     a:ABS16(wRedPopulation)
         lsr     a
@@ -1795,8 +1870,9 @@ NestC_EnergyDrain:
         lsr     a
         lsr     a
         lsr     a
-        sta     a:ABS16(wRedFoodTimer)
+        sta     a:ABS16(wRedMealCounter)
         lda     a:ABS16(wRedColonyEnergy)
+        ; unless energy draining is off (wRedEnergyDrainOff)
         beq     NestC_EnergyDrain_Done
         dec     a:ABS16(wRedColonyEnergy)
 NestC_EnergyDrain_Done:  rtl
@@ -1807,6 +1883,7 @@ NestCSt3_StoreFood:
         sty     a:ABS16(wNestSt3StoreFoodArgY)
         jsl     MapIndex64
         stx     a:ABS16(wNestSt3StoreFoodCellIndex)
+        ; carry food down the exit gradient
         ldx     a:ABS16(wNestSt3StoreFoodArgX)
         ldy     a:ABS16(wNestSt3StoreFoodArgY)
         lda     a:ABS16(wNestSt3StoreFoodArgA)
@@ -1814,6 +1891,7 @@ NestCSt3_StoreFood:
         jsl     NestC_FollowGradient
         sta     a:ABS16(wNestSt3StoreFoodDir)
         bmi     NestCSt3_StoreFood_Deposit
+        ; at the bottom, or every 16 frames: drop it here
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$000F
@@ -1821,6 +1899,7 @@ NestCSt3_StoreFood:
 NestCSt3_StoreFood_Deposit:  ldx     a:ABS16(wNestSt3StoreFoodArgX)
         ldy     a:ABS16(wNestSt3StoreFoodArgY)
         jsl     NestC_DepositFood
+        ; Rand(100) > energy: eat one unit on the spot
         lda     #$0064
         jsl     Rand
         cmp     a:ABS16(wRedColonyEnergy)
@@ -1829,6 +1908,7 @@ NestCSt3_StoreFood_Deposit:  ldx     a:ABS16(wNestSt3StoreFoodArgX)
         ldx     a:ABS16(wNestSt3StoreFoodArgX)
         ldy     a:ABS16(wNestSt3StoreFoodArgY)
         jsl     NestC_EatStoredFood2
+        ; stored: pick a new state for its (now empty) kind
 NestCSt3_StoreFood_Repick:  lda     a:ABS16(wNestSt3StoreFoodArgA)
         and     #$007F
         lsr     a
@@ -1842,6 +1922,7 @@ NestCSt3_StoreFood_Repick:  lda     a:ABS16(wNestSt3StoreFoodArgA)
         rep     #$20
         .a16
         rtl
+        ; not yet: turn to the gradient heading and step
 NestCSt3_StoreFood_Move:  lda     a:ABS16(wNestSt3StoreFoodArgA)
         and     #$00F8
         ora     a:ABS16(wNestSt3StoreFoodDir)
@@ -1897,6 +1978,7 @@ NestCSt3_StoreFood_NotTopRow:  ldx     a:ABS16(wNestSt3StoreFoodNextX)
         cmp     #$0030
         bcc     NestCSt3_StoreFood_Passable
         rtl
+        ; vacate its cell; a red ant or a hostile yellow ant ahead -> fight
 NestCSt3_StoreFood_Passable:  ldx     a:ABS16(wNestSt3StoreFoodCellIndex)
         sep     #$20
         .a8
@@ -1935,11 +2017,12 @@ NestCSt3_StoreFood_NotBlocked:  ldx     a:ABS16(wSweepIndex)
         rtl
 ; Red-nest twin of NestSt4_Dig.
 NestCSt4_Dig:
-        ldx     a:ABS16(wNestBDoDigArgA)
-        ldy     a:ABS16(wNestBDoDigArgY)
+        ; only workers (2) and soldiers (6) dig; others pick a new state
+        ldx     a:ABS16(wNestDoDigArgX)
+        ldy     a:ABS16(wNestDoDigArgY)
         jsl     MapIndex64
         stx     a:ABS16(wNestDigCellIndex)
-        lda     a:ABS16(wNestBDoDigArgCaste)
+        lda     a:ABS16(wNestDoDigArgCaste)
         cmp     #$0002
         beq     NestCSt4_Dig_FollowGradient
         cmp     #$0006
@@ -1952,9 +2035,9 @@ NestCSt4_Dig:
         rep     #$20
         .a16
         rtl
-NestCSt4_Dig_FollowGradient:  ldx     a:ABS16(wNestBDoDigArgA)
-        ldy     a:ABS16(wNestBDoDigArgY)
-        lda     a:ABS16(wNestBDoDigArgFlags)
+NestCSt4_Dig_FollowGradient:  ldx     a:ABS16(wNestDoDigArgX)
+        ldy     a:ABS16(wNestDoDigArgY)
+        lda     a:ABS16(wNestDoDigArgFlags)
         and     #$0007
         jsl     NestC_FollowGradient
         bpl     NestCSt4_Dig_HaveDir
@@ -1962,7 +2045,7 @@ NestCSt4_Dig_FollowGradient:  ldx     a:ABS16(wNestBDoDigArgA)
         lsr     a
         and     #$0007
 NestCSt4_Dig_HaveDir:  sta     a:ABS16(wNestDigHeading)
-        lda     a:ABS16(wNestBDoDigArgFlags)
+        lda     a:ABS16(wNestDoDigArgFlags)
         and     #$00F8
         ora     a:ABS16(wNestDigHeading)
         sta     a:ABS16(wNestDigNewFlags)
@@ -1975,10 +2058,11 @@ NestCSt4_Dig_HaveDir:  sta     a:ABS16(wNestDigHeading)
         sta     a:ABS16(wRedNestFlags),x
         rep     #$20
         .a16
-        lda     a:ABS16(wNestBDoDigArgY)
+        ; bottom row (y = 63): give up, new state
+        lda     a:ABS16(wNestDoDigArgY)
         cmp     #$003F
-        bne     NestCSt4_Dig_NotRightEdge
-        lda     a:ABS16(wNestBDoDigArgCaste)
+        bne     NestCSt4_Dig_NotBottomRow
+        lda     a:ABS16(wNestDoDigArgCaste)
         jsl     PickNextState_Red
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
@@ -1987,12 +2071,12 @@ NestCSt4_Dig_HaveDir:  sta     a:ABS16(wNestDigHeading)
         rep     #$20
         .a16
         rtl
-NestCSt4_Dig_NotRightEdge:  lda     a:ABS16(wNestDigHeading)
+NestCSt4_Dig_NotBottomRow:  lda     a:ABS16(wNestDigHeading)
         asl     a
         tax
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wNestBDoDigArgA)
+        adc     a:ABS16(wNestDoDigArgX)
         sta     a:ABS16(wNestDigTargetX)
         cmp     #$003F
         beq     NestCSt4_Dig_XClamped
@@ -2003,7 +2087,7 @@ NestCSt4_Dig_XClamped:  cmp     #$0000
         rtl
 NestCSt4_Dig_XValid:  lda     f:::Bank02::HeadingDY,x
         clc
-        adc     a:ABS16(wNestBDoDigArgY)
+        adc     a:ABS16(wNestDoDigArgY)
         sta     a:ABS16(wNestDigTargetY)
         cmp     #$003F
         beq     NestCSt4_Dig_YClamped
@@ -2011,7 +2095,7 @@ NestCSt4_Dig_XValid:  lda     f:::Bank02::HeadingDY,x
         rtl
 NestCSt4_Dig_YClamped:  cmp     #$0001
         bcs     NestCSt4_Dig_NotTopRow
-        lda     a:ABS16(wNestBDoDigArgA)
+        lda     a:ABS16(wNestDoDigArgX)
         jsl     NestC_ExitToSurface
         rtl
 NestCSt4_Dig_NotTopRow:  ldx     a:ABS16(wNestDigTargetX)
@@ -2048,6 +2132,7 @@ NestCSt4_Dig_Passable:
         rep     #$20
         .a16
         bra     NestCSt4_Dig_NotSoil
+        ; soil it can't dig: back to state 0
 NestCSt4_Dig_CantDig:
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
@@ -2091,23 +2176,27 @@ NestCSt4_Dig_NotBlocked:  ldx     a:ABS16(wSweepIndex)
         sta     a:ABS16(wRedNestY),x
         rep     #$20
         .a16
+        ; frame/2 & 63 > energy: eat from the store there
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$003F
         cmp     a:ABS16(wRedColonyEnergy)
         beq     NestCSt4_Dig_NoEat
         bcc     NestCSt4_Dig_NoEat
-        ldx     a:ABS16(wNestBDoDigArgA)
-        ldy     a:ABS16(wNestBDoDigArgY)
+        ldx     a:ABS16(wNestDoDigArgX)
+        ldy     a:ABS16(wNestDoDigArgY)
         jsl     NestC_EatStoredFood
+        ; every 4 frames: raise the exit gradient here (Nest_MarkExit)
 NestCSt4_Dig_NoEat:  lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0003
-        bne     NestCSt4_Dig_NoMark
+        bne     NestCSt4_Dig_CheckCrossing
         ldx     a:ABS16(wNestDigTargetX)
         ldy     a:ABS16(wNestDigTargetY)
         jsl     NestC_MarkExit
-NestCSt4_Dig_NoMark:  ldx     a:ABS16(wNestDigTargetIndex)
+        ; dug into tile $14 (?): the ant leaves the red nest and is re-added to the BLACK nest
+        ; table via NestB_Add as a red carrier (state 3): $90+heading worker, $B0+heading soldier
+NestCSt4_Dig_CheckCrossing:  ldx     a:ABS16(wNestDigTargetIndex)
         lda     #$0000
         sep     #$20
         .a8
@@ -2160,6 +2249,7 @@ NestCSt4_Dig_SetTile:
 NestCSt4_Dig_Done:  rtl
 ; Red-nest twin of NestSt_Default.
 NestCSt_Default:
+        ; climb the exit gradient; none -> random turn
         sta     a:ABS16(wNestStDefaultArgA)
         stx     a:ABS16(wNestStDefaultArgX)
         sty     a:ABS16(wNestStDefaultArgY)
@@ -2240,9 +2330,11 @@ NestCSt_Default_NotTopRow:
         lda     a:ABS16(wRedNestExitGradient),x
         beq     NestCSt_Default_HaveGradient
         dec     a:ABS16(wRedNestExitGradient),x
+        ; (a dead end lowers the gradient, as in black, but never below 0)
 NestCSt_Default_HaveGradient:
         rep     #$20
         .a16
+        ; excited workers/soldiers (5/9) start digging instead
         lda     a:ABS16(wNestStDefaultArgA)
         and     #$007F
         lsr     a
@@ -2250,10 +2342,10 @@ NestCSt_Default_HaveGradient:
         lsr     a
         sta     a:ABS16(wNestStDefaultKind)
         cmp     #$0005
-        beq     NestCSt_Default_Task5or9
+        beq     NestCSt_Default_Excited
         cmp     #$0009
         bne     NestCSt_Default_CheckTask
-NestCSt_Default_Task5or9:
+NestCSt_Default_Excited:
         ldx     a:ABS16(wSweepIndex)
         sep     #$20
         .a8
@@ -2264,18 +2356,20 @@ NestCSt_Default_Task5or9:
         lda     #NEST_ST_DIG
         sta     a:ABS16(wRedNestState),x
         rep     #$20
+        ; workers/soldiers (2/6) dig too; bug: X is still the cell index here
 NestCSt_Default_CheckTask:  .a16
         lda     a:ABS16(wNestStDefaultKind)
         cmp     #$0002
-        beq     NestCSt_Default_FoodTask
+        beq     NestCSt_Default_WorkerDigs
         cmp     #$0006
         bne     NestCSt_Default_Done2
-NestCSt_Default_FoodTask:
+NestCSt_Default_WorkerDigs:
         sep     #$20
         .a8
         lda     #NEST_ST_DIG
         sta     a:ABS16(wRedNestState),x
         rep     #$20
+        ; (so wRedNestState[cell] is written, not the creature's slot)
 NestCSt_Default_Done2:  .a16
         rtl
 NestCSt_Default_Passable:
@@ -2320,6 +2414,7 @@ NestCSt_Default_NotBlocked:
         sta     a:ABS16(wRedNestY),x
         rep     #$20
         .a16
+        ; frame/2 & 63 > energy: eat from the store there
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$003F
@@ -2335,6 +2430,7 @@ NestC_ExitToSurface:  pha
         pha
         tax
         ldy     #$0000
+        ; row-0 tile in this column is the exit ($18)?
         jsl     MapIndex64
         lda     #$0000
         sep     #$20
@@ -2343,10 +2439,10 @@ NestC_ExitToSurface:  pha
         rep     #$20
         .a16
         cmp     #$0018
-        beq     NestC_ExitToSurface_NearTop
-        jmp     NestC_ExitToSurface_Climb
+        beq     NestC_ExitToSurface_AtExit
+        jmp     NestC_ExitToSurface_NoExit
 
-NestC_ExitToSurface_NearTop:
+NestC_ExitToSurface_AtExit:
         ldx     a:ABS16(wSweepIndex)
         lda     #$0000
         sep     #$20
@@ -2361,6 +2457,7 @@ NestC_ExitToSurface_NearTop:
         tax
         lda     a:ABS16(wRedEntranceXByRow),x
         bne     NestC_ExitToSurface_HaveEntrance
+        ; this surface row has no red entrance yet: open one
         lda     $03,s
         jsl     Surf_OpenRedEntrance
 NestC_ExitToSurface_HaveEntrance:
@@ -2397,6 +2494,7 @@ NestC_ExitToSurface_HaveEntrance:
         jsl     Surf_AddBeside
         cmp     #$0000
         beq     NestC_ExitToSurface_NoRoom
+        ; placed: clear its row-1 nest cell; A = 1
         lda     $03,s
         tax
         ldy     #$0001
@@ -2421,7 +2519,7 @@ NestC_ExitToSurface_NoRoom:
         lda     #$0000
         jmp     NestC_ExitToSurface_Done
 
-NestC_ExitToSurface_Climb:
+NestC_ExitToSurface_NoExit:
         lda     $03,s
         tax
         ldy     #$0000
@@ -2437,7 +2535,7 @@ NestC_ExitToSurface_HaveGradient:  rep     #$20
         lda     f:LOWRAM(wFrameCounter)
         lsr     a
         and     #$0001
-        beq     NestC_ExitToSurface_DigDown
+        beq     NestC_ExitToSurface_DigRight
         lda     $03,s
         bmi     NestC_ExitToSurface_Step
         beq     NestC_ExitToSurface_Step
@@ -2461,7 +2559,7 @@ NestC_ExitToSurface_HaveGradient:  rep     #$20
         ldy     #$0001
         jsl     NestC_CanDig
         bra     NestC_ExitToSurface_Step
-NestC_ExitToSurface_DigDown:
+NestC_ExitToSurface_DigRight:
         lda     $03,s
         cmp     #$003F
         bcs     NestC_ExitToSurface_Step
@@ -2494,6 +2592,7 @@ NestC_ExitToSurface_Step:  lda     $03,s
 NestC_ExitToSurface_Done:  ply
         ply
         rtl
+; A = n: returns Rand(n), negated half the time (coin flip). Uses $F1 as scratch.
 Rand_Signed:
         jsl     Rand
         sta     $F1

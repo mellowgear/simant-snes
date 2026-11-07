@@ -236,16 +236,16 @@ YA_LeaveNest:
 Nav_StepCloser:
         lda     #$FFFF
         sta     a:ABS16(wNestStepTowardArgA)
-        lda     a:ABS16(wNestCMoveToTargetArgX)
+        lda     a:ABS16(wNestStepTowardArgX)
         sta     a:ABS16(wDirFromX)
-        lda     a:ABS16(wNestCMoveToTargetArgY)
+        lda     a:ABS16(wNestStepTowardArgY)
         sta     a:ABS16(wDirFromY)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetX)
+        lda     a:ABS16(wNestStepTowardArgTargetX)
         sta     a:ABS16(wDirToX)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetY)
+        lda     a:ABS16(wNestStepTowardArgTargetY)
         sta     a:ABS16(wDirToY)
         jsl     ::Bank02::DistSq
-        sta     a:ABS16(wNestStepTowardTemp5)
+        sta     a:ABS16(wNestStepTowardBestDist)
         cmp     #$0000
         bne     @check_negative
         jmp     @done
@@ -256,7 +256,7 @@ Nav_StepCloser:
 
 ; ----------------------------------------------------------------------------
 @search:  lda     #$FFFE
-        sta     a:ABS16(wNestStepTowardTemp4)
+        sta     a:ABS16(wNestStepTowardFallback)
         lda     $68
         cmp     #$0002
         bne     @flag_zero
@@ -265,8 +265,8 @@ Nav_StepCloser:
 @flag_zero:  lda     #$0000
 @store_flag:  sta     a:ABS16(wNavStepCloserTempIsRed)
         lda     #$0000
-        sta     a:ABS16(wNestStepTowardTemp2)
-@dir_loop:  lda     a:ABS16(wNestStepTowardTemp2)
+        sta     a:ABS16(wNestStepTowardHeading)
+@dir_loop:  lda     a:ABS16(wNestStepTowardHeading)
         cmp     #$0008
         bne     @dir_body
         jmp     @pick_result
@@ -276,17 +276,17 @@ Nav_StepCloser:
         tax
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wNestCMoveToTargetArgX)
-        sta     a:ABS16(wNestStepTowardTemp0)
+        adc     a:ABS16(wNestStepTowardArgX)
+        sta     a:ABS16(wNestStepTowardNextX)
         lda     f:::Bank02::HeadingDY,x
         clc
-        adc     a:ABS16(wNestCMoveToTargetArgY)
-        sta     a:ABS16(wNestStepTowardTemp1)
-        lda     a:ABS16(wNestCMoveToTargetArgLayer)
+        adc     a:ABS16(wNestStepTowardArgY)
+        sta     a:ABS16(wNestStepTowardNextY)
+        lda     a:ABS16(wNestStepTowardArgLayer)
         sta     a:ABS16(wNavCanEnterArgLayer)
-        lda     a:ABS16(wNestStepTowardTemp0)
+        lda     a:ABS16(wNestStepTowardNextX)
         sta     a:ABS16(wNavCanEnterArgX)
-        lda     a:ABS16(wNestStepTowardTemp1)
+        lda     a:ABS16(wNestStepTowardNextY)
         sta     a:ABS16(wNavCanEnterArgY)
         lda     $74
         sta     a:ABS16(wNavCanEnterArgTargetLayer)
@@ -299,45 +299,45 @@ Nav_StepCloser:
         jsl     Nav_CanEnterCell
         cmp     #$0000
         beq     @next_dir
-        lda     a:ABS16(wNestStepTowardTemp0)
+        lda     a:ABS16(wNestStepTowardNextX)
         sta     a:ABS16(wDirFromX)
-        lda     a:ABS16(wNestStepTowardTemp1)
+        lda     a:ABS16(wNestStepTowardNextY)
         sta     a:ABS16(wDirFromY)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetX)
+        lda     a:ABS16(wNestStepTowardArgTargetX)
         sta     a:ABS16(wDirToX)
-        lda     a:ABS16(wNestCMoveToTargetArgTargetY)
+        lda     a:ABS16(wNestStepTowardArgTargetY)
         sta     a:ABS16(wDirToY)
         jsl     ::Bank02::DistSq
-        sta     a:ABS16(wNestStepTowardTemp3)
-        cmp     a:ABS16(wNestStepTowardTemp5)
+        sta     a:ABS16(wNestStepTowardDist)
+        cmp     a:ABS16(wNestStepTowardBestDist)
         bcs     @next_dir
-        ldx     a:ABS16(wNestStepTowardTemp0)
-        ldy     a:ABS16(wNestStepTowardTemp1)
-        lda     a:ABS16(wNestCMoveToTargetArgLayer)
+        ldx     a:ABS16(wNestStepTowardNextX)
+        ldy     a:ABS16(wNestStepTowardNextY)
+        lda     a:ABS16(wNestStepTowardArgLayer)
         jsl     Cell_GetOccupant
         cmp     #$0000
         beq     @check_free
         bpl     @fallback_dir
-@check_free:  ldx     a:ABS16(wNestStepTowardTemp0)
-        ldy     a:ABS16(wNestStepTowardTemp1)
-        lda     a:ABS16(wNestCMoveToTargetArgLayer)
+@check_free:  ldx     a:ABS16(wNestStepTowardNextX)
+        ldy     a:ABS16(wNestStepTowardNextY)
+        lda     a:ABS16(wNestStepTowardArgLayer)
         jsl     Cell_IsOpen
         cmp     #$0000
         beq     @fallback_dir
-        lda     a:ABS16(wNestStepTowardTemp2)
+        lda     a:ABS16(wNestStepTowardHeading)
         sta     a:ABS16(wNestStepTowardArgA)
         bra     @update_best
-@fallback_dir:  lda     a:ABS16(wNestStepTowardTemp2)
-        sta     a:ABS16(wNestStepTowardTemp4)
-@update_best:  lda     a:ABS16(wNestStepTowardTemp3)
-        sta     a:ABS16(wNestStepTowardTemp5)
-@next_dir:  inc     a:ABS16(wNestStepTowardTemp2)
+@fallback_dir:  lda     a:ABS16(wNestStepTowardHeading)
+        sta     a:ABS16(wNestStepTowardFallback)
+@update_best:  lda     a:ABS16(wNestStepTowardDist)
+        sta     a:ABS16(wNestStepTowardBestDist)
+@next_dir:  inc     a:ABS16(wNestStepTowardHeading)
         jmp     @dir_loop
 
 ; ----------------------------------------------------------------------------
 @pick_result:  lda     a:ABS16(wNestStepTowardArgA)
         bpl     @done
-        lda     a:ABS16(wNestStepTowardTemp4)
+        lda     a:ABS16(wNestStepTowardFallback)
         sta     a:ABS16(wNestStepTowardArgA)
 @done:  lda     a:ABS16(wNestStepTowardArgA)
         rtl
@@ -386,19 +386,19 @@ Nav_WallFollowStep:
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgX)
-        sta     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
         lda     f:::Bank02::HeadingDY,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgY)
         sta     a:ABS16(wNavWallFollowStepTempY)
         cmp     $6E
         bne     @probe_cell
-        lda     a:ABS16(wNavWallFollowStepTempX)
+        lda     a:ABS16(wNavWallFollowStepTry)
         cmp     $6C
         beq     @blocked
 @probe_cell:  lda     a:ABS16(wNavWallFollowStepArgLayer)
         sta     a:ABS16(wNavCanEnterArgLayer)
-        lda     a:ABS16(wNavWallFollowStepTempX)
+        lda     a:ABS16(wNavWallFollowStepTry)
         sta     a:ABS16(wNavCanEnterArgX)
         lda     a:ABS16(wNavWallFollowStepTempY)
         sta     a:ABS16(wNavCanEnterArgY)
@@ -430,6 +430,8 @@ Nav_WallFollowStep:
         jmp     @return
 
 ; ----------------------------------------------------------------------------
+; Passable[0..7] filled. Both scans start at the saved heading; CW and CCW fan out one step per try.
+; (wNavWallFollowStepTry is the try counter here and the next x on exit.)
 @have_passable:  lda     #$FFFF
         sta     a:ABS16(wNavWallFollowStepResult)
         ldx     a:ABS16(wNavWallFollowStepArgHeadingPtr)
@@ -442,9 +444,10 @@ Nav_WallFollowStep:
         jmp     @with_hand
 
 ; ----------------------------------------------------------------------------
+; no wall yet: take the first open side and remember the hand (CW = +1, CCW = -1)
 @no_hand:  lda     #$0000
-        sta     a:ABS16(wNavWallFollowStepTempX)
-@scan_loop:  lda     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
+@scan_loop:  lda     a:ABS16(wNavWallFollowStepTry)
         cmp     #$0008
         bcc     @scan_body
         jmp     @return_early
@@ -460,7 +463,7 @@ Nav_WallFollowStep:
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgX)
-        sta     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
         lda     f:::Bank02::HeadingDY,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgY)
@@ -491,7 +494,7 @@ Nav_WallFollowStep:
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgX)
-        sta     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
         lda     f:::Bank02::HeadingDY,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgY)
@@ -520,16 +523,18 @@ Nav_WallFollowStep:
         dec     a
         and     #$0007
         sta     a:ABS16(wNavWallFollowStepHeadingCCW)
-        inc     a:ABS16(wNavWallFollowStepTempX)
+        inc     a:ABS16(wNavWallFollowStepTry)
         jmp     @scan_loop
 
 ; ----------------------------------------------------------------------------
 @return_early:  jmp     @return
 
 ; ----------------------------------------------------------------------------
+; following a wall: keep turning the remembered way to the first open cell; once that cell is no farther
+; than where the walk started (StartDist), drop the hand and aim straight at the target again
 @with_hand:  lda     #$0000
-        sta     a:ABS16(wNavWallFollowStepTempX)
-@hand_loop:  lda     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
+@hand_loop:  lda     a:ABS16(wNavWallFollowStepTry)
         cmp     #$0008
         bcc     @hand_body
         jmp     @return
@@ -552,7 +557,7 @@ Nav_WallFollowStep:
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgX)
-        sta     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
         sta     a:ABS16(wDirFromX)
         lda     f:::Bank02::HeadingDY,x
         clc
@@ -595,7 +600,7 @@ Nav_WallFollowStep:
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wNavWallFollowStepArgX)
-        sta     a:ABS16(wNavWallFollowStepTempX)
+        sta     a:ABS16(wNavWallFollowStepTry)
         sta     a:ABS16(wDirFromX)
         lda     f:::Bank02::HeadingDY,x
         clc
@@ -634,7 +639,7 @@ Nav_WallFollowStep:
         dec     a
         and     #$0007
         sta     a:ABS16(wNavWallFollowStepHeadingCCW)
-        inc     a:ABS16(wNavWallFollowStepTempX)
+        inc     a:ABS16(wNavWallFollowStepTry)
         jmp     @hand_loop
 
 ; ----------------------------------------------------------------------------
@@ -645,15 +650,15 @@ Nav_WallFollowStep:
 Nav_GreedyRun:
         stz     a:ABS16(wNavGreedyRunStepCount)
         lda     a:ABS16(wNavGreedyRunArgLayer)
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     a:ABS16(wNavGreedyRunArgX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     a:ABS16(wNavGreedyRunArgY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     a:ABS16(wNavGreedyRunArgTargetX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wNavGreedyRunArgTargetY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     Nav_StepCloser
         sta     a:ABS16(wNavGreedyRunResult)
         bmi     @finish
@@ -673,15 +678,15 @@ Nav_GreedyRun:
         cmp     #$0040
         beq     @finish
         lda     a:ABS16(wNavGreedyRunArgLayer)
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     a:ABS16(wNavGreedyRunCurX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     a:ABS16(wNavGreedyRunCurY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     a:ABS16(wNavGreedyRunArgTargetX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wNavGreedyRunArgTargetY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     Nav_StepCloser
         sta     a:ABS16(wNavGreedyRunResult)
         bmi     @next_step
@@ -745,15 +750,15 @@ Nav_GreedyThenWallFollow:
 @greedy:  lda     #$FFFF
         sta     $7C
         lda     a:ABS16(wNavGreedyThenWallFollowArgLayer)
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     a:ABS16(wNavGreedyThenWallFollowArgX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     a:ABS16(wNavGreedyThenWallFollowArgY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     a:ABS16(wNavGreedyThenWallFollowArgTargetX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wNavGreedyThenWallFollowArgTargetY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     Nav_StepCloser
         sta     a:ABS16(wNavGreedyThenWallFollowResult)
 @done:  lda     a:ABS16(wNavGreedyThenWallFollowResult)
@@ -800,15 +805,15 @@ Nav_StepWithState:
 
 ; ----------------------------------------------------------------------------
 @greedy_mode:  lda     a:ABS16(wNavStepWithStateArgLayer)
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         lda     a:ABS16(wNavStepWithStateArgX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     a:ABS16(wNavStepWithStateArgY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     a:ABS16(wNavStepWithStateArgTargetX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wNavStepWithStateArgTargetY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         jsl     Nav_StepCloser
         sta     a:ABS16(wNavStepWithStateResult)
         cmp     #$FFFE
@@ -944,9 +949,9 @@ Nav_DirToTarget:
         sta     a:ABS16(wNavStepWithStateArgX)
         lda     a:ABS16(wNavDirToTargetArgFromY)
         sta     a:ABS16(wNavStepWithStateArgY)
-        lda     a:ABS16(wOpenRedEntranceTemp0)
+        lda     a:ABS16(wRedNestExitX)
         sta     a:ABS16(wNavStepWithStateArgTargetX)
-        lda     a:ABS16(wOpenRedEntranceTemp1)
+        lda     a:ABS16(wRedNestExitY)
         sta     a:ABS16(wNavStepWithStateArgTargetY)
         jsl     Nav_StepWithState
         sta     a:ABS16(wNavDirToTargetResult)

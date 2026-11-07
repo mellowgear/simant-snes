@@ -48,5 +48,5 @@ TextHistory_9BF2: ; $019BF2
 TextHistory_Exit: ; $019BF9
 	text "EXIT  "
 	done
-Data01_9C00: ; $019C00 (not a string: read as a table together with Data01_9C08)
+ScenarioIconX: ; $019C00 (not a string: read as a table together with ScenarioIconY)
 	.byte "  ``"

@@ -1,4 +1,4 @@
-Data01_EF59:	; $01:EF59: per sprite kind (x2): ACTOR_FRAMES pointer, read by engine/ui/actors.asm
+SpriteFramePtrs:	; $01:EF59: per sprite kind (x2): ACTOR_FRAMES pointer, read by engine/ui/actors.asm
 	.word $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000
 	.word $0000, $014C, $0100, $0180, $0140, $0180, $0000, $0000
 	.word $0000, $01C0, $0100, $0100, $0000, $0000, $0100, $0000
@@ -14,7 +14,7 @@ Data01_EF59:	; $01:EF59: per sprite kind (x2): ACTOR_FRAMES pointer, read by eng
 	.word $004C, $0000, $0000, $0008, $0000, $0000, $0000, $000E
 	.word $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000
 	.word $0000, $0000, $0000, $0000, $0180
-Data01_F043:	; $01:F043: per sprite tile: ACTOR_BANK, read by engine/ui/actors.asm
+SpriteFrameBanks:	; $01:F043: per sprite tile: ACTOR_BANK, read by engine/ui/actors.asm
 	.byte $00, $00, $18, $00, $00, $00, $00, $00, $00, $1E, $9E, $9E, $9F, $9E, $1F, $9E
 	.byte $9F, $9F, $9E, $9E, $00, $9F, $9E, $9F, $98, $98, $00, $9E, $9F, $00, $9C, $00
 	.byte $00, $9F, $9D, $9E, $9E, $9D, $9F, $00, $00, $00, $00, $18, $18, $00, $00, $00
@@ -45,7 +45,7 @@ Data01_F043:	; $01:F043: per sprite tile: ACTOR_BANK, read by engine/ui/actors.a
 	.byte $60, $40, $40, $00, $00, $00, $00, $00, $40, $40, $40, $40, $00, $00, $00, $00
 	.byte $40, $40, $40, $40, $00, $00, $00, $00, $40, $40, $40, $40, $00, $00, $00, $00
 	.byte $40, $40, $40, $40, $00
-Data01_F218:	; $01:F218: read by engine/ui/actor_procs_1.asm into wActorVector+2
+YellowAntGfxBanks:	; $01:F218: read by engine/ui/actor_procs_1.asm into wActorVector+2
 	.byte $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D
 	.byte $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D
 	.byte $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D, $1D
@@ -61,7 +61,7 @@ Data01_F218:	; $01:F218: read by engine/ui/actor_procs_1.asm into wActorVector+2
 	.byte $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E
 	.byte $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E
 	.byte $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E
-Data01_F308:	; $01:F308: read by engine/ui/actor_procs_1.asm into wActorVector
+YellowAntGfxPtrs:	; $01:F308: read by engine/ui/actor_procs_1.asm into wActorVector
 	.word $A5AD, $A673, $A71C, $A7B0, $A861, $A927, $A9DC, $AA73
 	.word $AB21, $AB9B, $AC0C, $ACF6, $ADF7, $AEF0, $AFF9, $B0EE
 	.word $B1BF, $B26C, $B2F8, $B389, $B41F, $B4CC, $B563, $B5F2

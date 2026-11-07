@@ -36,7 +36,7 @@
 .global TextArea_Room4: far, TextArea_9B39: far, TextArea_Room5: far, TextArea_9B41: far, TextArea_Room6: far, TextArea_9B49: far
 .global TextHistory_BPop: far, TextHistory_RPop: far, TextHistory_BFood: far, TextHistory_RFood: far, TextHistory_BHlth: far, TextHistory_RHlth: far
 .global TextHistory_Food: far, TextHistory_Eaten: far, TextHistory_Starve: far, TextHistory_Killed: far, TextHistory_9BF2: far, TextHistory_Exit: far
-.global Data01_9C00: far, TextScenario_ByTheRiverThis_Pointers: far, TextScenario_ByTheRiverThis: far, TextScenario_OnTheRoadIt: far, TextScenario_InTheWoodsGet: far, TextScenario_UnderThePorchThere: far
+.global ScenarioIconX: far, TextScenario_ByTheRiverThis_Pointers: far, TextScenario_ByTheRiverThis: far, TextScenario_OnTheRoadIt: far, TextScenario_InTheWoodsGet: far, TextScenario_UnderThePorchThere: far
 .global TextScenario_InTheHouseYou: far, TextScenario_InTheYardThere: far, TextScenario_InTheParkThe: far, TextScenario_InTheGardenMany: far, TextPopup_FrameTopWide: far, TextPopup_FrameMiddleWide: far
 .global TextPopup_FrameBottomWide: far, TextPopup_FrameTop: far, TextPopup_House: far, TextPopup_BArea: far, TextPopup_RArea: far, TextPopup_FrameBottom: far
 .global TextPopup_A03C: far, TextPopup_SurfaceOverview: far, TextPopup_NestOverview: far, TextPopup_BlackAntsNestScent: far, TextPopup_RedAntsNestScent: far, TextPopup_BlackAntsTrailScent: far

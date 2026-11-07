@@ -1,11 +1,12 @@
 ; Bank $01: data tables read by the code banks (no code here). Each label is an address some instruction reads
-; (lda $01xxxx,x). Tables with no reader found yet are in data/unknown/.
+; (lda $01xxxx,x).
 ; Known: the per-map tables of the surface close-up loader ($00:BCE0, see gfx/README.md: entry = map*3 + slot
 ; for tiles), MapSoundSetTable (sound set per map, read at $00:982A), the overview colour table ($00:E680).
 ; Text (menus, ticker lines such as $01:B13D) also lives in this bank: see text/.
 
 .segment "BANK01": far	; labels here are 24-bit (lda Data01_xxxx,x is a long read from banks $00/$04)
-.export DpadScrollXTable, DpadScrollYTable, QuarterSineTable, SectionIndoorAreas, SectionMapNumbers, MapOverviewTileOffsets, MapAntlionLevelTablePtrs, MapSoundSetTable, YellowAntMenuSfx, PpuInitTable, CloseUpTilesBanks, CloseUpTilesPtrs, CloseUpBgPalBanks, CloseUpBgPalPtrs, CloseUpObjPalBanks, CloseUpObjPalPtrs, CloseUpSpriteBanks, CloseUpSpritePtrs, Data01_9C08, ScenarioCursorDpadDelta, Data01_C778, EncyclopediaPictureBanks, EncyclopediaPicturePtrs, SurfaceOccupantColours, OverviewTerrainColours, BlackNestTerrainColours, RedNestTerrainColours, Data01_EC7F, Data01_ED7F, Data01_EE7F, OverviewBorderTiles, Data01_EF59, Data01_F043, Data01_F218, Data01_F308
+.export EncyclopediaHotspots, TextViewMenuBarTop, TextViewMenuBar, TextOverviewMenuBar, ViewIconColumnHotspots, ViewIconRowHotspots, TextStatusBar_AntIcon, TextStatusBar_Swatch, TextStatusBar_NoLives, ControlPanelHotspots, TextControlPanel_RatioMark, TextControlPanel_CountMark, TextEvalMenuBar, TextEvalBox, EvalMenuHotspots, HouseHotspots
+.export MatingFlightM7AHdma, MatingFlightM7DHdma, MatingFlightColdataHdma, DpadScrollXTable, DpadScrollYTable, QuarterSineTable, SectionIndoorAreas, SectionMapNumbers, MapOverviewTileOffsets, MapAntlionLevelTablePtrs, MapSoundSetTable, YellowAntMenuSfx, PpuInitTable, CloseUpTilesBanks, CloseUpTilesPtrs, CloseUpBgPalBanks, CloseUpBgPalPtrs, CloseUpObjPalBanks, CloseUpObjPalPtrs, CloseUpSpriteBanks, CloseUpSpritePtrs, ScenarioIconY, ScenarioCursorDpadDelta, MessagePaletteRows, EncyclopediaPictureBanks, EncyclopediaPicturePtrs, SurfaceOccupantColours, OverviewTerrainColours, BlackNestTerrainColours, RedNestTerrainColours, OccupantTiles, SurfaceTerrainTiles, NestTerrainTiles, OverviewBorderTiles, SpriteFramePtrs, SpriteFrameBanks, YellowAntGfxBanks, YellowAntGfxPtrs
 .include "data/input/dpad_scroll.asm"
 .include "data/math/quarter_sine.asm"
 .include "text/main_menu.asm"
@@ -14,9 +15,9 @@
 .include "data/maps/sound_sets.asm"
 .include "data/menus/yellow_ant_menu.asm"
 .include "text/game_menus.asm"
-.include "data/unknown/unknown_0189C5.asm"
+.include "data/menus/encyclopedia_hotspots.asm"
 .include "text/encyclopedia_menu.asm"
-.include "data/unknown/unknown_018C1D.asm"
+.include "data/hdma/mating_flight.asm"
 .include "text/ending.asm"
 .include "data/ppu_init.asm"
 CloseUpTilesBanks:	; $01:996F
@@ -152,13 +153,13 @@ CloseUpSpritePtrs:	; $01:9A6F
 	.word .loword(SpritesLevel4SurfaceGfx)
 	.word .loword(SpritesLevel4SurfaceGfx)
 	.word .loword(SpritesLevel4SurfaceGfx)
-.include "data/unknown/unknown_019A8F.asm"
+.include "data/menus/view_icon_hotspots.asm"
 .include "text/area_names.asm"
-.include "data/unknown/unknown_019B4A.asm"
+.include "data/menus/panel_hotspots.asm"
 .include "text/history_labels.asm"
 .include "data/scenarios/scenario_icons.asm"
 .include "text/scenarios.asm"
-.include "data/unknown/unknown_019FB4.asm"
+.include "data/menus/house_hotspots.asm"
 .include "text/popups.asm"
 .include "text/tutorial.asm"
 .include "data/messages/message_groups.asm"

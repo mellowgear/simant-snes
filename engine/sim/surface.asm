@@ -143,7 +143,7 @@ St9_SurfQueen:
         lda     a:ABS16(wSurfaceX),x
         rep     #$20
         .a16
-        sta     a:ABS16(wNestBDoQueenArgA)
+        sta     a:ABS16(wNestDoQueenArgX)
         sep     #$20
         .a8
         lda     a:ABS16(wSurfaceFlags),x
@@ -155,9 +155,9 @@ St9_SurfQueen:
         lda     a:ABS16(wSurfaceY),x
         rep     #$20
         .a16
-        sta     a:ABS16(wNestBDoQueenArgY)
+        sta     a:ABS16(wNestDoQueenArgY)
         tay
-        ldx     a:ABS16(wNestBDoQueenArgA)
+        ldx     a:ABS16(wNestDoQueenArgX)
         jsl     MapIndex128
         lda     #$0000
         sep     #$20
@@ -170,14 +170,14 @@ St9_SurfQueen:
         cmp     #$0067
         beq     St9_SurfQueen_Done
         bcc     St9_SurfQueen_Done
-        ldx     a:ABS16(wNestBDoQueenArgA)
-        ldy     a:ABS16(wNestBDoQueenArgY)
+        ldx     a:ABS16(wNestDoQueenArgX)
+        ldy     a:ABS16(wNestDoQueenArgY)
         lda     a:ABS16(wNestSt9QueenFlags)
         jsl     Queen_PartnerGone
         cmp     #$0000
         beq     St9_SurfQueen_Done
-        ldx     a:ABS16(wNestBDoQueenArgA)
-        ldy     a:ABS16(wNestBDoQueenArgY)
+        ldx     a:ABS16(wNestDoQueenArgX)
+        ldy     a:ABS16(wNestDoQueenArgY)
         jsl     MapIndex128
         tay
         ldx     a:ABS16(wSt9SurfQueenArgA)
@@ -193,22 +193,22 @@ St9_SurfQueen_Done:  .a16
 Queen_PartnerGone:
         sta     a:ABS16(wQueenPartnerGoneArgA)
         txa
-        sta     a:ABS16(wNestBCheckAheadArgX)
+        sta     a:ABS16(wNestCheckAheadArgX)
         tya
-        sta     a:ABS16(wNestBCheckAheadArgY)
+        sta     a:ABS16(wNestCheckAheadArgY)
         lda     a:ABS16(wQueenPartnerGoneArgA)
         and     #$0007
         tax
         lda     f:::Bank02::HeadingDX,x
         clc
-        adc     a:ABS16(wNestBCheckAheadArgX)
-        sta     a:ABS16(wNestBCheckAheadX)
+        adc     a:ABS16(wNestCheckAheadArgX)
+        sta     a:ABS16(wNestCheckAheadX)
         lda     f:::Bank02::HeadingDY,x
         clc
-        adc     a:ABS16(wNestBCheckAheadArgY)
-        sta     a:ABS16(wNestBCheckAheadY)
+        adc     a:ABS16(wNestCheckAheadArgY)
+        sta     a:ABS16(wNestCheckAheadY)
         tay
-        ldx     a:ABS16(wNestBCheckAheadX)
+        ldx     a:ABS16(wNestCheckAheadX)
         jsl     MapIndex128
         lda     #$0000
         sep     #$20
@@ -221,8 +221,8 @@ Queen_PartnerGone:
         cmp     a:ABS16(wQueenPartnerGoneArgA)
         bne     Queen_PartnerGone_CheckCreature
         rtl
-Queen_PartnerGone_CheckCreature:  ldx     a:ABS16(wNestBCheckAheadX)
-        ldy     a:ABS16(wNestBCheckAheadY)
+Queen_PartnerGone_CheckCreature:  ldx     a:ABS16(wNestCheckAheadX)
+        ldy     a:ABS16(wNestCheckAheadY)
         jsl     FindSurfCreatureAt
         cmp     #$0000
         bmi     Queen_PartnerGone_Gone

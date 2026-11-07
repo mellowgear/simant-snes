@@ -2,7 +2,7 @@
 ; DmaPalette512 / DmaPalette) and through the close-up tables in data/maps/closeup_palettes.asm.
 ; Labels mark every address something loads; users per gfx/README.md.
 
-Palette07_8000:	; sprites/ants, game/view_icons
+MapViewPalette:	; sprites/ants, game/view_icons
 	RGB 0,0,0, 31,0,0, 19,19,19, 10,10,14
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 31,31,31
@@ -67,7 +67,7 @@ Palette07_8000:	; sprites/ants, game/view_icons
 	RGB 12,6,14, 31,0,0, 4,19,19, 19,0,0
 	RGB 31,0,0, 31,14,0, 0,17,31, 6,6,8
 	RGB 12,12,12, 17,17,17, 23,23,23, 2,2,2
-Palette07_8200:	; game/closeup_terrain, game/closeup_ants, game/closeup_objects
+CloseUpPalette:	; game/closeup_terrain, game/closeup_ants, game/closeup_objects
 	RGB 0,0,0, 31,0,0, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -132,7 +132,7 @@ Palette07_8200:	; game/closeup_terrain, game/closeup_ants, game/closeup_objects
 	RGB 25,18,18, 23,13,13, 21,9,9, 19,4,4
 	RGB 17,0,0, 17,21,25, 17,21,25, 17,21,25
 	RGB 17,21,25, 17,21,25, 17,21,25, 31,31,31
-Palette07_8400:	; title/maxis_logo, font/font
+MaxisLogoPalette:	; title/maxis_logo, font/font
 	RGB 0,0,0, 31,0,0, 19,19,19, 31,31,0
 	RGB 10,10,10, 0,12,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 31,31,31
@@ -197,17 +197,17 @@ Palette07_8400:	; title/maxis_logo, font/font
 	RGB 0,31,0, 0,25,0, 0,19,0, 0,12,0
 	RGB 23,23,14, 19,17,10, 14,12,4, 10,8,4
 	RGB 27,27,27, 31,31,0, 19,19,0, 10,10,0
-Palette07_8600:
+CloseUpBgRow0Palette:
 	RGB 0,0,0, 31,0,0, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
 	RGB 10,10,10, 8,8,8, 19,19,19, 31,31,31
-Palette07_8620:
+CloseUpBgRow1Palette:
 	RGB 10,10,10, 10,10,10, 10,10,10, 10,10,10
 	RGB 10,10,10, 10,10,10, 10,10,10, 10,10,10
 	RGB 23,23,23, 29,29,29, 31,31,0, 31,25,0
 	RGB 31,15,0, 31,2,0, 25,0,0, 19,0,0
-Palette07_8640:
+CloseUpBgRows23Palette:
 	RGB 19,19,10, 0,23,25, 0,0,25, 25,0,0
 	RGB 0,31,0, 0,23,0, 0,14,0, 0,6,0
 	RGB 23,23,19, 19,17,12, 14,12,8, 10,8,4
@@ -216,7 +216,7 @@ Palette07_8640:
 	RGB 0,31,0, 0,23,0, 0,14,0, 0,6,0
 	RGB 23,23,19, 19,17,12, 14,12,8, 10,8,4
 	RGB 27,27,27, 31,0,0, 17,0,0, 4,0,0
-Palette07_8680:
+CloseUpObjRows35Palette:
 	RGB 1,11,2, 27,27,25, 21,21,19, 14,12,12
 	RGB 0,31,0, 0,23,0, 0,14,0, 0,6,0
 	RGB 5,21,30, 21,0,0, 25,23,30, 23,19,29
@@ -229,7 +229,7 @@ Palette07_8680:
 	RGB 0,31,0, 0,23,0, 0,14,0, 0,6,0
 	RGB 23,23,19, 19,17,12, 14,12,8, 10,8,4
 	RGB 27,27,27, 31,0,0, 17,0,0, 4,0,0
-Palette07_86E0:
+CloseUpObjRows02Palette:
 	RGB 29,6,27, 29,29,29, 6,19,6, 10,23,10
 	RGB 12,6,14, 31,0,0, 4,19,19, 19,0,0
 	RGB 31,0,0, 31,14,0, 31,23,0, 6,6,8
@@ -242,7 +242,7 @@ Palette07_86E0:
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_8740:	; tilesets/level6_surface_1, tilesets/level6_surface_2, tilesets/level6_surface_3
+Level6SurfaceBgPalette:	; tilesets/level6_surface_1, tilesets/level6_surface_2, tilesets/level6_surface_3
 	RGB 0,0,0, 5,5,5, 9,9,9, 15,15,15
 	RGB 21,21,21, 26,26,26, 11,9,8, 16,14,13
 	RGB 20,18,17, 19,19,0, 24,24,0, 29,29,12
@@ -259,7 +259,7 @@ Palette07_8740:	; tilesets/level6_surface_1, tilesets/level6_surface_2, tilesets
 	RGB 15,15,15, 21,21,21, 25,25,25, 0,20,0
 	RGB 23,23,23, 24,24,24, 27,27,27, 22,13,0
 	RGB 26,18,5, 30,19,0, 30,23,0, 29,29,29
-Palette07_87C0:	; tilesets/level5_surface_1, tilesets/level5_surface_2, tilesets/level5_surface_3
+Level5SurfaceBgPalette:	; tilesets/level5_surface_1, tilesets/level5_surface_2, tilesets/level5_surface_3
 	RGB 0,0,0, 15,24,4, 12,21,3, 9,18,2
 	RGB 5,14,0, 3,10,0, 10,11,10, 15,16,16
 	RGB 20,20,20, 24,24,25, 31,30,29, 26,22,15
@@ -276,7 +276,7 @@ Palette07_87C0:	; tilesets/level5_surface_1, tilesets/level5_surface_2, tilesets
 	RGB 15,16,16, 10,11,10, 8,10,12, 10,12,14
 	RGB 13,15,17, 15,17,19, 31,30,29, 26,23,17
 	RGB 21,18,11, 16,13,4, 12,8,2, 4,4,0
-Palette07_8840:	; tilesets/level8_surface_1, tilesets/level8_surface_2, tilesets/level8_surface_3
+Level8SurfaceBgPalette:	; tilesets/level8_surface_1, tilesets/level8_surface_2, tilesets/level8_surface_3
 	RGB 0,0,0, 4,2,0, 6,4,2, 8,6,3
 	RGB 11,8,5, 13,10,6, 16,12,7, 7,5,2
 	RGB 9,7,3, 11,9,4, 14,11,5, 16,13,6
@@ -293,7 +293,7 @@ Palette07_8840:	; tilesets/level8_surface_1, tilesets/level8_surface_2, tilesets
 	RGB 11,8,5, 13,10,6, 16,12,7, 19,15,11
 	RGB 23,19,15, 27,24,18, 30,27,24, 0,2,0
 	RGB 12,9,3, 15,12,3, 17,14,3, 20,17,4
-Palette07_88C0:	; tilesets/level7_surface_1, tilesets/level7_surface_2, tilesets/level7_surface_3
+Level7SurfaceBgPalette:	; tilesets/level7_surface_1, tilesets/level7_surface_2, tilesets/level7_surface_3
 	RGB 0,0,0, 3,2,0, 5,3,0, 7,5,1
 	RGB 10,7,2, 12,9,3, 2,7,19, 0,7,26
 	RGB 4,18,31, 3,3,5, 5,5,7, 7,7,9
@@ -310,7 +310,7 @@ Palette07_88C0:	; tilesets/level7_surface_1, tilesets/level7_surface_2, tilesets
 	RGB 10,7,2, 12,9,3, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,3,0, 0,6,0
 	RGB 0,10,0, 0,14,0, 0,18,2, 4,25,5
-Palette07_8940:	; tilesets/level4_surface_1, tilesets/level4_surface_2, tilesets/level4_surface_3
+Level4SurfaceBgPalette:	; tilesets/level4_surface_1, tilesets/level4_surface_2, tilesets/level4_surface_3
 	RGB 0,0,25, 25,13,15, 23,8,12, 17,7,7
 	RGB 26,23,13, 24,19,10, 17,13,4, 14,9,2
 	RGB 27,25,23, 23,21,17, 18,15,12, 12,18,6
@@ -327,7 +327,7 @@ Palette07_8940:	; tilesets/level4_surface_1, tilesets/level4_surface_2, tilesets
 	RGB 26,23,13, 24,19,10, 17,13,4, 14,9,2
 	RGB 29,25,0, 27,0,0, 0,5,12, 0,0,0
 	RGB 19,19,19, 12,12,12, 5,5,5, 29,29,29
-Palette07_89C0:	; tilesets/level3_surface_1, tilesets/level3_surface_2, tilesets/level3_surface_3
+Level3SurfaceBgPalette:	; tilesets/level3_surface_1, tilesets/level3_surface_2, tilesets/level3_surface_3
 	RGB 0,0,0, 0,6,0, 0,10,0, 0,13,0
 	RGB 0,17,0, 0,21,0, 5,5,7, 9,9,11
 	RGB 13,13,15, 17,17,19, 20,20,22, 6,4,0
@@ -344,7 +344,7 @@ Palette07_89C0:	; tilesets/level3_surface_1, tilesets/level3_surface_2, tilesets
 	RGB 19,15,5, 9,8,0, 12,11,0, 16,15,5
 	RGB 0,8,14, 0,16,23, 24,24,24, 6,4,0
 	RGB 10,7,3, 13,11,6, 17,15,10, 3,1,0
-Palette07_8A40:	; tilesets/level1_surface_1, tilesets/level1_surface_2, tilesets/level1_surface_3
+Level1SurfaceBgPalette:	; tilesets/level1_surface_1, tilesets/level1_surface_2, tilesets/level1_surface_3
 	RGB 12,12,25, 23,23,20, 20,20,16, 15,15,12
 	RGB 10,10,7, 29,12,19, 25,2,10, 21,0,0
 	RGB 14,0,0, 23,19,0, 21,12,0, 22,24,24
@@ -361,7 +361,7 @@ Palette07_8A40:	; tilesets/level1_surface_1, tilesets/level1_surface_2, tilesets
 	RGB 8,3,3, 22,16,5, 20,13,3, 16,11,3
 	RGB 12,8,1, 25,25,25, 17,17,17, 11,21,0
 	RGB 0,17,0, 0,12,0, 5,1,1, 29,29,29
-Palette07_8AC0:	; tilesets/level2_surface_1, tilesets/level2_surface_2, tilesets/level2_surface_3
+Level2SurfaceBgPalette:	; tilesets/level2_surface_1, tilesets/level2_surface_2, tilesets/level2_surface_3
 	RGB 0,0,0, 15,12,0, 21,18,0, 26,24,0
 	RGB 31,31,0, 0,5,0, 2,9,1, 5,13,2
 	RGB 8,17,3, 11,21,4, 7,5,0, 11,7,0
@@ -378,7 +378,7 @@ Palette07_8AC0:	; tilesets/level2_surface_1, tilesets/level2_surface_2, tilesets
 	RGB 29,29,29, 8,8,10, 11,11,13, 17,17,19
 	RGB 22,22,24, 26,26,28, 7,5,0, 11,7,0
 	RGB 15,10,3, 19,14,7, 23,18,11, 6,6,8
-Palette07_8B40:	; tilesets/yard_surface_1, tilesets/yard_surface_2
+YardSurfaceBgPalette:	; tilesets/yard_surface_1, tilesets/yard_surface_2
 	RGB 0,0,0, 6,5,3, 8,7,4, 11,9,6
 	RGB 13,12,7, 16,14,9, 16,17,15, 5,10,2
 	RGB 11,5,2, 17,8,3, 27,0,0, 12,10,10
@@ -395,7 +395,7 @@ Palette07_8B40:	; tilesets/yard_surface_1, tilesets/yard_surface_2
 	RGB 13,12,7, 16,14,9, 21,16,10, 26,19,11
 	RGB 11,5,2, 17,8,3, 14,14,11, 16,17,15
 	RGB 19,21,18, 21,24,20, 5,10,2, 11,15,4
-Palette07_8BC0:	; sprites/level6_surface
+Level6SurfaceObjPalette:	; sprites/level6_surface
 	RGB 6,10,14, 31,31,21, 27,27,0, 25,23,0
 	RGB 23,19,0, 19,14,0, 23,21,21, 17,14,14
 	RGB 14,10,10, 10,6,6, 6,2,2, 0,0,0
@@ -404,7 +404,7 @@ Palette07_8BC0:	; sprites/level6_surface
 	RGB 19,14,6, 21,19,10, 23,21,14, 14,10,6
 	RGB 17,12,8, 19,17,12, 21,19,17, 23,21,19
 	RGB 10,6,6, 14,10,10, 19,14,14, 25,25,25
-Palette07_8C00:	; sprites/level5_surface
+Level5SurfaceObjPalette:	; sprites/level5_surface
 	RGB 0,0,0, 4,8,0, 4,12,0, 8,19,0
 	RGB 14,21,0, 19,25,0, 19,23,14, 19,19,10
 	RGB 23,23,14, 25,25,19, 27,27,10, 25,14,0
@@ -413,7 +413,7 @@ Palette07_8C00:	; sprites/level5_surface
 	RGB 19,10,0, 14,8,0, 10,4,0, 8,2,0
 	RGB 6,0,0, 2,0,0, 21,0,31, 31,0,31
 	RGB 6,0,0, 14,10,4, 21,17,8, 29,29,19
-Palette07_8C40:	; sprites/level8_surface
+Level8SurfaceObjPalette:	; sprites/level8_surface
 	RGB 12,21,27, 0,0,0, 4,0,0, 8,0,0
 	RGB 10,0,0, 14,6,0, 10,6,4, 14,10,6
 	RGB 21,17,12, 25,23,21, 27,25,23, 25,25,0
@@ -422,7 +422,7 @@ Palette07_8C40:	; sprites/level8_surface
 	RGB 2,6,8, 2,10,12, 2,12,14, 4,19,19
 	RGB 0,4,0, 0,6,2, 21,0,31, 31,0,31
 	RGB 31,0,21, 17,17,17, 25,25,25, 31,31,31
-Palette07_8C80:	; sprites/level7_surface
+Level7SurfaceObjPalette:	; sprites/level7_surface
 	RGB 17,17,21, 17,13,9, 22,18,14, 20,20,20
 	RGB 4,7,11, 11,12,14, 5,3,0, 11,3,5
 	RGB 18,6,7, 17,12,0, 20,15,3, 5,10,7
@@ -431,7 +431,7 @@ Palette07_8C80:	; sprites/level7_surface
 	RGB 6,6,6, 2,2,2, 0,0,0, 25,17,17
 	RGB 21,8,8, 19,4,4, 10,2,2, 31,31,31
 	RGB 31,31,21, 31,31,0, 25,31,0, 31,31,31
-Palette07_8CC0:	; sprites/level4_surface
+Level4SurfaceObjPalette:	; sprites/level4_surface
 	RGB 10,10,10, 14,12,10, 8,6,4, 4,2,0
 	RGB 31,27,21, 17,8,0, 12,6,0, 12,2,0
 	RGB 8,0,0, 6,0,0, 2,0,0, 0,21,12
@@ -440,7 +440,7 @@ Palette07_8CC0:	; sprites/level4_surface
 	RGB 17,0,0, 21,8,0, 4,4,4, 8,8,8
 	RGB 21,17,17, 23,21,21, 25,25,23, 25,25,0
 	RGB 12,12,8, 17,17,12, 21,21,17, 27,27,27
-Palette07_8D00:	; sprites/level3_surface
+Level3SurfaceObjPalette:	; sprites/level3_surface
 	RGB 12,17,0, 27,23,14, 25,19,8, 25,12,0
 	RGB 23,8,0, 23,0,0, 17,0,0, 12,0,0
 	RGB 6,0,0, 6,6,6, 10,10,10, 0,0,0
@@ -449,7 +449,7 @@ Palette07_8D00:	; sprites/level3_surface
 	RGB 19,14,6, 21,19,10, 23,21,14, 14,10,6
 	RGB 17,12,8, 19,17,12, 21,19,17, 23,21,19
 	RGB 10,6,6, 14,10,10, 19,14,14, 25,25,25
-Palette07_8D40:	; sprites/level1_surface
+Level1SurfaceObjPalette:	; sprites/level1_surface
 	RGB 12,12,0, 31,31,17, 31,29,0, 31,21,0
 	RGB 31,0,0, 31,0,21, 31,0,31, 21,0,31
 	RGB 0,0,31, 0,17,31, 0,25,31, 0,31,31
@@ -458,7 +458,7 @@ Palette07_8D40:	; sprites/level1_surface
 	RGB 21,8,0, 12,0,0, 8,0,0, 0,0,0
 	RGB 8,8,8, 12,12,12, 17,17,12, 0,12,17
 	RGB 0,12,17, 0,12,17, 0,12,17, 31,31,31
-Palette07_8D80:	; sprites/level2_surface
+Level2SurfaceObjPalette:	; sprites/level2_surface
 	RGB 17,21,0, 27,27,25, 25,25,23, 23,23,21
 	RGB 19,19,19, 12,12,10, 6,6,4, 12,12,0
 	RGB 17,17,0, 27,21,0, 31,31,29, 31,29,29
@@ -467,7 +467,7 @@ Palette07_8D80:	; sprites/level2_surface
 	RGB 25,25,21, 21,21,17, 17,17,12, 12,12,0
 	RGB 17,17,0, 27,21,0, 31,31,29, 31,29,29
 	RGB 29,29,27, 27,27,25, 25,25,21, 31,31,31
-Palette07_8DC0:	; sprites/yard_surface
+YardSurfaceObjPalette:	; sprites/yard_surface
 	RGB 10,10,10, 14,12,10, 8,6,4, 4,2,0
 	RGB 31,27,21, 12,6,0, 10,4,0, 10,2,0
 	RGB 6,0,0, 4,0,0, 2,0,0, 0,21,12
@@ -476,7 +476,7 @@ Palette07_8DC0:	; sprites/yard_surface
 	RGB 17,0,0, 21,8,0, 4,4,4, 8,8,8
 	RGB 21,17,17, 23,21,21, 25,25,23, 25,25,0
 	RGB 12,12,8, 17,17,12, 21,21,17, 27,27,27
-Palette07_8E00:	; win/mating_flight, win/clouds
+MatingFlightPalette:	; win/mating_flight, win/clouds
 	RGB 2,7,31, 0,0,0, 0,1,0, 0,2,0
 	RGB 1,4,0, 1,5,0, 5,7,0, 9,9,1
 	RGB 14,12,3, 18,15,4, 22,18,6, 27,21,8
@@ -541,7 +541,7 @@ Palette07_8E00:	; win/mating_flight, win/clouds
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_9000:	; menus/icons, menus/window, font/font_small, panels/panel_text ...
+MenuPalette:	; menus/icons, menus/window, font/font_small, panels/panel_text ...
 	RGB 0,0,0, 31,0,0, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -606,7 +606,7 @@ Palette07_9000:	; menus/icons, menus/window, font/font_small, panels/panel_text 
 	RGB 0,14,21, 12,12,0, 21,21,0, 27,14,14
 	RGB 4,4,4, 12,8,0, 27,27,17, 19,19,23
 	RGB 13,13,15, 8,8,11, 0,0,0, 31,31,31
-Palette07_9200:	; panels/caste_ants, panels/caste_ants_2
+CastePanelPalette:	; panels/caste_ants, panels/caste_ants_2
 	RGB 0,0,0, 31,0,0, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -671,7 +671,7 @@ Palette07_9200:	; panels/caste_ants, panels/caste_ants_2
 	RGB 0,31,0, 0,17,0, 25,0,0, 27,27,0
 	RGB 10,10,10, 12,8,0, 27,23,0, 22,17,0
 	RGB 16,12,0, 10,6,0, 0,0,0, 31,31,31
-Palette07_9400:	; evaluation/eval_menu
+EvalMenuPalette:	; evaluation/eval_menu
 	RGB 10,10,10, 31,0,0, 19,19,19, 31,31,0
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 31,31,31
@@ -736,7 +736,7 @@ Palette07_9400:	; evaluation/eval_menu
 	RGB 25,0,9, 31,0,11, 31,3,13, 31,6,15
 	RGB 31,9,17, 31,12,19, 31,15,21, 31,19,23
 	RGB 31,22,25, 31,25,27, 31,28,29, 31,31,31
-Palette07_9600:	; evaluation/house_roof, sprites/humans_walking, evaluation/house
+HousePalette:	; evaluation/house_roof, sprites/humans_walking, evaluation/house
 	RGB 0,28,23, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
@@ -849,7 +849,7 @@ Palette07_9600:	; evaluation/house_roof, sprites/humans_walking, evaluation/hous
 	RGB 14,22,31, 18,25,31, 23,28,31, 27,31,31
 	RGB 14,10,4, 18,14,8, 22,19,11, 3,3,5
 	RGB 7,7,9, 12,12,14, 17,17,18, 22,22,22
-Palette07_9980:	; menus/scenario_select, menus/cursor_balloon
+ScenarioSelectPalette:	; menus/scenario_select, menus/cursor_balloon
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
@@ -914,7 +914,7 @@ Palette07_9980:	; menus/scenario_select, menus/cursor_balloon
 	RGB 0,31,0, 0,17,0, 25,0,0, 27,27,0
 	RGB 10,10,10, 12,8,0, 27,23,0, 22,17,0
 	RGB 16,12,0, 10,6,0, 0,0,0, 31,31,31
-Palette07_9B80:	; encyclopedia/background, sprites/humans_dogs
+EncyclopediaPalette:	; encyclopedia/background, sprites/humans_dogs
 	RGB 31,31,31, 0,0,0, 17,28,17, 31,31,31
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 31,31,31
@@ -1043,7 +1043,7 @@ Palette07_9B80:	; encyclopedia/background, sprites/humans_dogs
 	RGB 25,0,9, 31,0,11, 31,3,13, 31,6,15
 	RGB 31,9,17, 31,12,19, 31,15,21, 31,19,23
 	RGB 31,22,25, 31,25,27, 31,28,29, 31,31,31
-Palette07_9F80:	; title/mountains, title/simant_logo, title/title_ant
+TitlePalette:	; title/mountains, title/simant_logo, title/title_ant
 	RGB 4,9,19, 0,0,0, 31,31,0, 31,31,31
 	RGB 0,10,4, 0,13,6, 5,16,0, 6,20,0
 	RGB 9,28,0, 13,31,0, 5,13,11, 0,21,0
@@ -1108,7 +1108,7 @@ Palette07_9F80:	; title/mountains, title/simant_logo, title/title_ant
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_A180:	; intro/sunburst, intro/ant_silhouettes, intro/winged_ants
+StorySunburstPalette:	; intro/sunburst, intro/ant_silhouettes, intro/winged_ants
 	RGB 0,18,31, 31,31,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -1173,7 +1173,7 @@ Palette07_A180:	; intro/sunburst, intro/ant_silhouettes, intro/winged_ants
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_A380:	; intro/grass, intro/grass_ants
+StoryGrassPalette:	; intro/grass, intro/grass_ants
 	RGB 0,22,31, 31,31,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -1238,7 +1238,7 @@ Palette07_A380:	; intro/grass, intro/grass_ants
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_A580:	; intro/yard_mode7, win/giant_ant, win/giant_ant_wings
+YardFlightPalette:	; intro/yard_mode7, win/giant_ant, win/giant_ant_wings
 	RGB 2,7,31, 7,12,31, 13,17,31, 19,21,31
 	RGB 1,7,2, 3,13,4, 5,18,2, 7,23,0
 	RGB 8,7,5, 12,9,8, 16,12,10, 20,15,11
@@ -1303,7 +1303,7 @@ Palette07_A580:	; intro/yard_mode7, win/giant_ant, win/giant_ant_wings
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_A780:	; win/grass, win/winged_ant
+WingedAntPalette:	; win/grass, win/winged_ant
 	RGB 0,0,0, 31,31,31, 19,19,19, 0,0,0
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -1368,7 +1368,7 @@ Palette07_A780:	; win/grass, win/winged_ant
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_A980:	; intro/wing_mode7
+WingZoomPalette:	; intro/wing_mode7
 	RGB 0,0,0, 3,0,0, 7,0,0, 9,1,0
 	RGB 12,1,0, 19,3,0, 25,5,0, 31,5,0
 	RGB 31,9,3, 31,13,4, 31,15,7, 31,19,10
@@ -1433,7 +1433,7 @@ Palette07_A980:	; intro/wing_mode7
 	RGB 0,7,13, 0,10,15, 6,11,14, 12,12,13
 	RGB 18,14,12, 24,15,11, 25,17,11, 27,19,12
 	RGB 28,22,13, 29,24,14, 30,26,14, 31,28,15
-Palette07_AB80:	; intro/soil, intro/caption_tiles, intro/queen
+StorySoilPalette:	; intro/soil, intro/caption_tiles, intro/queen
 	RGB 0,8,29, 31,31,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -1498,7 +1498,7 @@ Palette07_AB80:	; intro/soil, intro/caption_tiles, intro/queen
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_AD80:
+EndingPalette:
 	RGB 0,8,29, 31,31,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -1563,7 +1563,7 @@ Palette07_AD80:
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_AF80:
+EndingFlamesPalette:
 	RGB 0,8,29, 31,31,31, 19,19,19, 8,8,8
 	RGB 10,10,10, 0,17,31, 19,19,19, 31,31,31
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8
@@ -1628,7 +1628,7 @@ Palette07_AF80:
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
 	RGB 0,0,0, 0,0,0, 0,0,0, 0,0,0
-Palette07_B180:
+AutumnPalette:
 	RGB 0,0,0, 31,31,31, 19,19,31, 25,17,23
 	RGB 31,16,15, 31,24,8, 31,31,0, 16,31,16
 	RGB 10,10,10, 31,31,0, 19,19,19, 8,8,8

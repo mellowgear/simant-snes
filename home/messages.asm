@@ -581,7 +581,7 @@ ShowEncyclopediaPicture:  lda     #$00
         xba
         lda     z:UIDP(wCurrentMessage)
         tax
-        lda     Data01_C778,x
+        lda     MessagePaletteRows,x
         asl     a
         asl     a
         asl     a
@@ -590,11 +590,11 @@ ShowEncyclopediaPicture:  lda     #$00
         asl     a
         asl     a
         clc
-        adc     #$9D80
+        adc     #.loword(EncyclopediaPalette+$200)
         tax
         sep     #$20
         .a8
-        lda     #$07
+        lda     #^EncyclopediaPalette
         ldy     #$0002
         jsl     f:QueuePaletteRow
         lda     #$02

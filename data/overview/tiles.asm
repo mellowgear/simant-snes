@@ -1,4 +1,4 @@
-Data01_EC7F:	; $01:EC7F: read 16-bit by home/overview.asm
+OccupantTiles:	; $01:EC7F: read 16-bit by home/overview.asm
 	.word $0000, $0000, $0002, $0002, $0004, $0004, $0006, $0006
 	.word $0008, $000A, $000C, $000E, $8008, $400E, $400C, $400A
 	.word $0020, $0022, $0024, $0026, $8020, $4026, $4024, $4022
@@ -15,7 +15,7 @@ Data01_EC7F:	; $01:EC7F: read 16-bit by home/overview.asm
 	.word $00C8, $00CA, $00CC, $00CE, $80C8, $40CE, $40CC, $40CA
 	.word $00E0, $00E2, $00E4, $00E6, $80E0, $40E6, $40E4, $40E2
 	.word $00E8, $00EA, $00EC, $00EE, $80E8, $40EE, $40EC, $40EA
-Data01_ED7F:	; $01:ED7F: tile map entries, read by home/overview.asm
+SurfaceTerrainTiles:	; $01:ED7F: tile map entries, read by home/overview.asm
 	.word $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6
 	.word $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6
 	.word $28E8, $28EA, $28EC, $28EE, $2CE8, $2CEA, $2CEC, $2CEE
@@ -32,7 +32,7 @@ Data01_ED7F:	; $01:ED7F: tile map entries, read by home/overview.asm
 	.word $2BC0, $2BC2, $2BC4, $2BC6, $2BC8, $2BCA, $2BCC, $2BCE
 	.word $2BA8, $2BAA, $2BAC, $2BAE, $2880, $2882, $2884, $2886
 	.word $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6
-Data01_EE7F:	; $01:EE7F: tile map entries, read by home/overview.asm
+NestTerrainTiles:	; $01:EE7F: tile map entries, read by home/overview.asm
 	.word $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6
 	.word $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6, $23E6
 	.word $2BE8, $2BEA, $2BEC, $2BEE, $2BE0, $23E6, $23E6, $23E6

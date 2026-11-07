@@ -39,11 +39,11 @@ GM_House_Init:  jsr     DisableNmi
         jsl     SpawnActor
         rep     #$20
         .a16
-        lda     #$9FB4
+        lda     #.loword(HouseHotspots)
         sta     a:ACTOR_XFRAC,x
         sep     #$20
         .a8
-        lda     #$01
+        lda     #^HouseHotspots
         sta     a:ACTOR_DIR,x
         lda     #ACTOR_KIND_HOUSE_BIRD
         jsl     SpawnActor
@@ -126,8 +126,8 @@ GM_House_Init:  jsr     DisableNmi
         xba
         lda     #$00
         jsr     FillTilemapIncrementing
-        lda     #$07
-        ldy     #$9600
+        lda     #^HousePalette
+        ldy     #.loword(HousePalette)
         jsr     DmaPalette512
         lda     #$18
         jsl     f:PlayMusic

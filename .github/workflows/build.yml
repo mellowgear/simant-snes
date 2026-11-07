@@ -1,0 +1,21 @@
+name: build
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cc65 (fetched by make)
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: deps-${{ hashFiles('Makefile') }}
+
+      - name: Install zlib
+        run: sudo apt-get install -y zlib1g-dev
+
+      - name: Build and compare
+        run: make -j4 compare

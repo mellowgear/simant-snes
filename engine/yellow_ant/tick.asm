@@ -2,6 +2,10 @@
 
 
 ; (no label in the source, code at $BC2E) one step of the yellow ant's current order ($68 mode copied from $6A, 0 walk / 1 go to cell / 3 attack ant / 4 beg nestmate for food): finds the target, steps toward it, drops trail, drains energy, enters/leaves nests, then dispatches the fight / feed result and places the ant (YA_SetPos); finally surface outlet tile $20 -> YA_Die(DEATH_OUTLET)
+; in:  $C1 order active, $6A mode, $70/$72/$74 goal x/y/layer; modes 3/4: target creature $60 layer, $5C slot,
+;      $5E flags (kind nibble must still match)
+; out: wYACmdStepResult 0 still going, $FFFF done, $FFFE target lost/blocked; $7A step counter ++; $02B5 = 1
+;      when the order ends or the ant changes layer (?). Note wYACmdNextX/DY are reused as the next cell.
 YA_CommandStep:
         lda     $6A
         sta     $68
@@ -58,7 +62,8 @@ YA_CommandStep:
         bpl     @abs_dx
         eor     #$FFFF
         inc     a
-@abs_dx:  sta     a:ABS16(wYACmdTargetAbsDX)
+; same layer and within 1 cell (Chebyshev): face it and finish
+@abs_dx:  sta     a:ABS16(wYACmdNextX)
         lda     z:SIMDP(wYellowY)
         sec
         sbc     a:ABS16(wYACmdTargetY)
@@ -66,11 +71,11 @@ YA_CommandStep:
         bpl     @abs_dy
         eor     #$FFFF
         inc     a
-@abs_dy:  sta     a:ABS16(wYACmdTargetAbsDY)
+@abs_dy:  sta     a:ABS16(wYACmdNextY)
         cmp     #$0001
         beq     @dy_adjacent
         bcs     @approach
-@dy_adjacent:  lda     a:ABS16(wYACmdTargetAbsDX)
+@dy_adjacent:  lda     a:ABS16(wYACmdNextX)
         cmp     #$0001
         beq     @adjacent
         bcs     @approach
@@ -92,6 +97,7 @@ YA_CommandStep:
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
+; target moved: chase its current cell
 @approach:  lda     a:ABS16(wYACmdTargetX)
         sta     $62
         sta     $70
@@ -115,6 +121,8 @@ YA_CommandStep:
         jmp     @pathfind
 
 ; ----------------------------------------------------------------------------
+; mode 1 on the goal's layer: if the next straight step is the goal cell, act on it (dig, pick up...)
+; instead of moving; next cell clamped to the 128x64 surface (keeps old coord when off map)
 @step_direct:  lda     z:SIMDP(wYellowX)
         sta     a:ABS16(wDirFromX)
         lda     z:SIMDP(wYellowY)
@@ -130,32 +138,32 @@ YA_CommandStep:
         lda     f:::Bank02::DirDX,x
         clc
         adc     z:SIMDP(wYellowX)
-        sta     a:ABS16(wYACmdTargetAbsDX)
+        sta     a:ABS16(wYACmdNextX)
         lda     f:::Bank02::DirDY,x
         clc
         adc     z:SIMDP(wYellowY)
-        sta     a:ABS16(wYACmdTargetAbsDY)
+        sta     a:ABS16(wYACmdNextY)
         bmi     @clamp_y
         cmp     #$003F
         beq     @clamp_x_check
         bcc     @clamp_x_check
 @clamp_y:  lda     z:SIMDP(wYellowY)
-        sta     a:ABS16(wYACmdTargetAbsDY)
-@clamp_x_check:  lda     a:ABS16(wYACmdTargetAbsDX)
+        sta     a:ABS16(wYACmdNextY)
+@clamp_x_check:  lda     a:ABS16(wYACmdNextX)
         bmi     @clamp_x
         cmp     #$007F
         beq     @check_arrive
         bcc     @check_arrive
 @clamp_x:  lda     z:SIMDP(wYellowX)
-        sta     a:ABS16(wYACmdTargetAbsDX)
-@check_arrive:  lda     a:ABS16(wYACmdTargetAbsDX)
+        sta     a:ABS16(wYACmdNextX)
+@check_arrive:  lda     a:ABS16(wYACmdNextX)
         cmp     $70
         bne     @pathfind
-        lda     a:ABS16(wYACmdTargetAbsDY)
+        lda     a:ABS16(wYACmdNextY)
         cmp     $72
         bne     @pathfind
-        ldx     a:ABS16(wYACmdTargetAbsDX)
-        ldy     a:ABS16(wYACmdTargetAbsDY)
+        ldx     a:ABS16(wYACmdNextX)
+        ldy     a:ABS16(wYACmdNextY)
         lda     z:SIMDP(wYellowLayer)
         jsl     YA_ActAtCell
         sta     a:ABS16(wYACmdStepResult)
@@ -191,20 +199,20 @@ YA_CommandStep:
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     z:SIMDP(wYellowX)
-        sta     a:ABS16(wYACmdTargetAbsDX)
+        sta     a:ABS16(wYACmdNextX)
         lda     f:::Bank02::HeadingDY,x
         clc
         adc     z:SIMDP(wYellowY)
-        sta     a:ABS16(wYACmdTargetAbsDY)
+        sta     a:ABS16(wYACmdNextY)
         lda     z:SIMDP(wYellowX)
         sta     $6C
         lda     z:SIMDP(wYellowY)
         sta     $6E
         lda     z:SIMDP(wYellowLayer)
         sta     a:ABS16(wYAMoveToLayer)
-        lda     a:ABS16(wYACmdTargetAbsDX)
+        lda     a:ABS16(wYACmdNextX)
         sta     a:ABS16(wYAMoveToX)
-        lda     a:ABS16(wYACmdTargetAbsDY)
+        lda     a:ABS16(wYACmdNextY)
         sta     a:ABS16(wYAMoveToY)
         lda     z:SIMDP(wYellowKind)
         sta     a:ABS16(wYAMoveToKind)
@@ -218,6 +226,7 @@ YA_CommandStep:
         bra     @after_move
 @sfx_blocked:  lda     #$001C
         jsl     JmpPlaySfx3IfIdle
+; walking with food on the surface lays the colony's food trail; strength decays by 1 per step down to 10
 @after_move:  inc     $7A
         lda     z:SIMDP(wYellowLayer)
         cmp     #LAYER_SURFACE
@@ -244,6 +253,7 @@ YA_CommandStep:
         beq     @trail_done
         bcc     @trail_done
         dec     z:SIMDP(wYellowTrailStrength)
+; vestigial: loads X/Y/A=$32 for a call that is no longer there (possession leftover)
 @trail_done:  lda     a:ABS16(wYellowPossessActive)
         beq     @energy_tick
         ldx     z:SIMDP(wYellowX)
@@ -258,6 +268,7 @@ YA_CommandStep:
         jsl     ::Bank02::Nest_MarkExit
         bra     @energy_tick
 @red_gradient:  jsl     ::Bank02::NestC_MarkExit
+; every 2nd step: -1 energy; a female that has not founded a nest also drains the black colony
 @energy_tick:  lda     $7A
         and     #$0001
         bne     @arrival_checks
@@ -289,6 +300,7 @@ YA_CommandStep:
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
+; on a nest hole: go down if the goal is in a nest, or if this hole is the goal itself
 @on_entrance:  lda     $74
         cmp     #$0001
         beq     @target_surface
@@ -320,13 +332,13 @@ YA_CommandStep:
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
-@entered_x:  lda     a:ABS16(wYACmdTargetAbsDX)
+@entered_x:  lda     a:ABS16(wYACmdNextX)
         cmp     $70
         beq     @entered_y
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
-@entered_y:  lda     a:ABS16(wYACmdTargetAbsDY)
+@entered_y:  lda     a:ABS16(wYACmdNextY)
         cmp     $72
         beq     @entered
         jmp     @check_arrived
@@ -350,13 +362,13 @@ YA_CommandStep:
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
-@exit_x:  lda     a:ABS16(wYACmdTargetAbsDX)
+@exit_x:  lda     a:ABS16(wYACmdNextX)
         cmp     $70
         beq     @exit_y
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
-@exit_y:  lda     a:ABS16(wYACmdTargetAbsDY)
+@exit_y:  lda     a:ABS16(wYACmdNextY)
         cmp     $72
         beq     @exited
         jmp     @check_arrived
@@ -369,6 +381,7 @@ YA_CommandStep:
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
+; standing on a goal nest cell of terrain $14: non-queens hop to the other nest layer at the same x,y (?)
 @nest_tile_check:  ldx     $70
         ldy     $72
         lda     z:SIMDP(wYellowLayer)
@@ -421,9 +434,10 @@ YA_CommandStep:
         sta     f:$02B5
         lda     z:SIMDP(wYellowLayer)
         cmp     #LAYER_RED_NEST
-        bne     @swapped
+        bne     @swapped                ; no-op compare, both paths land here
 @swapped:  lda     #$FFFF
         sta     a:ABS16(wYACmdStepResult)
+; mode 0 (walk) ends on reaching the goal cell; modes 3/4 then fight or get fed
 @check_arrived:  lda     a:ABS16(wYACmdStepResult)
         bne     @check_result
         lda     z:SIMDP(wYellowLayer)
@@ -470,6 +484,7 @@ YA_CommandStep:
         jmp     @place_ant
 
 ; ----------------------------------------------------------------------------
+; turn the nestmate to face the yellow (unless kind nibble $60), then +1 energy and the "fed" message
 @feed_nestmate:  lda     a:ABS16(wYACmdTargetX)
         sta     a:ABS16(wDirFromX)
         lda     a:ABS16(wYACmdTargetY)
@@ -564,6 +579,7 @@ YA_Tick_Normal:
         lda     #$00FF
         sta     a:ABS16(wYASetOccMarker)
         jsl     YA_SetOccupancyAndPos
+; fires when the counter's low 6 bits reach 0, so a period > 63 still drains every 64 ticks
         dec     a:ABS16(wYellowDrainCounter)
         lda     a:ABS16(wYellowDrainCounter)
         and     #$003F
@@ -595,6 +611,7 @@ YA_Tick_Normal:
         lda     a:ABS16(wSimTick)
         and     #$000F
         bne     @energy_check
+; egg goes 2 cells behind her (heading ^ 4 = opposite)
         lda     z:SIMDP(wYellowHeading)
         eor     #$0004
         asl     a
@@ -645,7 +662,7 @@ YA_Tick_OutOfEnergy:
         cmp     #YA_KIND_SOLDIER_FOOD
         bne     @starving
 @eat_carried:  lda     z:SIMDP(wYellowKind)
-        and     #$00F7
+        and     #$00F7                  ; drop the carrying-food bit
         sta     z:SIMDP(wYellowKind)
         jsl     ::Bank02::YA_RefillEnergy
         lda     #$0064
@@ -917,25 +934,25 @@ YA_PlayWanderAnim:
         sbc     #$0003
         clc
         adc     a:ABS16(wYAWanderAnimArgX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     #$0007
         jsl     ::Bank02::Rand
         sec
         sbc     #$0003
         clc
         adc     a:ABS16(wYAWanderAnimArgY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
         bra     @steer
 @aim_home:  lda     a:ABS16(wYAWanderAnimSavedX)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetX)
+        sta     a:ABS16(wNestStepTowardArgTargetX)
         lda     a:ABS16(wYAWanderAnimSavedY)
-        sta     a:ABS16(wNestCMoveToTargetArgTargetY)
+        sta     a:ABS16(wNestStepTowardArgTargetY)
 @steer:  lda     a:ABS16(wYAWanderAnimArgX)
-        sta     a:ABS16(wNestCMoveToTargetArgX)
+        sta     a:ABS16(wNestStepTowardArgX)
         lda     a:ABS16(wYAWanderAnimArgY)
-        sta     a:ABS16(wNestCMoveToTargetArgY)
+        sta     a:ABS16(wNestStepTowardArgY)
         lda     a:ABS16(wYAWanderAnimArgLayer)
-        sta     a:ABS16(wNestCMoveToTargetArgLayer)
+        sta     a:ABS16(wNestStepTowardArgLayer)
         jsl     ::Bank02::Nest_StepToward
         sta     a:ABS16(wYAWanderAnimStepDir)
         cmp     #$0000

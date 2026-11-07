@@ -1,7 +1,7 @@
 ; engine/sim/find.asm -- creature lookup by tile / row
 
-; Finds the surface creature standing on tile (X,Y): scans wSurfaceX/wSurfaceY for a live slot
-; (wSurfaceFlags != 0) and returns its slot. Used by StartFight, antlions and the queen check.
+; FindSurfCreatureAt: A = ignored, X = x, Y = y: returns A = the highest live surface slot
+; standing on that tile, or $FFFF. Used by StartFight, antlions and the queen check.
 FindSurfCreatureAt:
         phx
         phy
@@ -44,17 +44,18 @@ FindSurfCreatureAt_Done:  ply
         ply
         ply
         rtl
-; A = flags, X/Y = tile: returns the index of the black-nest creature there, or negative.
+; NestB_FindCreatureAt: A = flags, X = x, Y = y: returns A = the highest black-nest slot at
+; that cell whose flags equal A exactly, or $FFFF.
 NestB_FindCreatureAt:
-        sta     a:ABS16(wNestBFindCreatureAtArgA)
-        stx     a:ABS16(wNestBFindCreatureAtArgX)
-        sty     a:ABS16(wNestBFindCreatureAtArgY)
+        sta     a:ABS16(wFindFlags)
+        stx     a:ABS16(wFindX)
+        sty     a:ABS16(wFindY)
         lda     a:ABS16(wBlackNestCount)
-        sta     a:ABS16(wNestBFindCreatureAtIndex)
-NestB_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
+        sta     a:ABS16(wFindIndex)
+NestB_FindCreatureAt_Loop:  lda     a:ABS16(wFindIndex)
         beq     NestB_FindCreatureAt_NotFound
         dec     a
-        sta     a:ABS16(wNestBFindCreatureAtIndex)
+        sta     a:ABS16(wFindIndex)
         tax
         lda     #$0000
         sep     #$20
@@ -62,7 +63,7 @@ NestB_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
         lda     a:ABS16(wBlackNestX),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBFindCreatureAtArgX)
+        cmp     a:ABS16(wFindX)
         bne     NestB_FindCreatureAt_Next
         lda     #$0000
         sep     #$20
@@ -70,7 +71,7 @@ NestB_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
         lda     a:ABS16(wBlackNestY),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBFindCreatureAtArgY)
+        cmp     a:ABS16(wFindY)
         bne     NestB_FindCreatureAt_Next
         lda     #$0000
         sep     #$20
@@ -78,24 +79,24 @@ NestB_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
         lda     a:ABS16(wBlackNestFlags),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBFindCreatureAtArgA)
+        cmp     a:ABS16(wFindFlags)
         bne     NestB_FindCreatureAt_Next
-        lda     a:ABS16(wNestBFindCreatureAtIndex)
+        lda     a:ABS16(wFindIndex)
         rtl
 NestB_FindCreatureAt_Next:  bra     NestB_FindCreatureAt_Loop
 NestB_FindCreatureAt_NotFound:  lda     #$FFFF
         rtl
-; Red-nest twin of NestB_FindCreatureAt.
+; NestC_FindCreatureAt: red-nest twin of NestB_FindCreatureAt.
 NestC_FindCreatureAt:
-        sta     a:ABS16(wNestBFindCreatureAtArgA)
-        stx     a:ABS16(wNestBFindCreatureAtArgX)
-        sty     a:ABS16(wNestBFindCreatureAtArgY)
+        sta     a:ABS16(wFindFlags)
+        stx     a:ABS16(wFindX)
+        sty     a:ABS16(wFindY)
         lda     a:ABS16(wRedNestCount)
-        sta     a:ABS16(wNestBFindCreatureAtIndex)
-NestC_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
+        sta     a:ABS16(wFindIndex)
+NestC_FindCreatureAt_Loop:  lda     a:ABS16(wFindIndex)
         beq     NestC_FindCreatureAt_NotFound
         dec     a
-        sta     a:ABS16(wNestBFindCreatureAtIndex)
+        sta     a:ABS16(wFindIndex)
         tax
         lda     #$0000
         sep     #$20
@@ -103,7 +104,7 @@ NestC_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
         lda     a:ABS16(wRedNestX),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBFindCreatureAtArgX)
+        cmp     a:ABS16(wFindX)
         bne     NestC_FindCreatureAt_Next
         lda     #$0000
         sep     #$20
@@ -111,7 +112,7 @@ NestC_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
         lda     a:ABS16(wRedNestY),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBFindCreatureAtArgY)
+        cmp     a:ABS16(wFindY)
         bne     NestC_FindCreatureAt_Next
         lda     #$0000
         sep     #$20
@@ -119,15 +120,15 @@ NestC_FindCreatureAt_Loop:  lda     a:ABS16(wNestBFindCreatureAtIndex)
         lda     a:ABS16(wRedNestFlags),x
         rep     #$20
         .a16
-        cmp     a:ABS16(wNestBFindCreatureAtArgA)
+        cmp     a:ABS16(wFindFlags)
         bne     NestC_FindCreatureAt_Next
-        lda     a:ABS16(wNestBFindCreatureAtIndex)
+        lda     a:ABS16(wFindIndex)
         rtl
 NestC_FindCreatureAt_Next:  bra     NestC_FindCreatureAt_Loop
 NestC_FindCreatureAt_NotFound:  lda     #$FFFF
         rtl
-; A = row y: every black-nest creature on that row with kind 1-11 goes to NEST_ST_DROWNING
-; (eggs and the queen are spared).
+; NestB_DrownRow: A = row y: every black-nest creature on that row with kind 1-11 goes to
+; NEST_ST_DROWNING (eggs, queen and fight clouds are spared). Called as rain floods a row (?).
 NestB_DrownRow:
         pha
         pha
@@ -147,6 +148,7 @@ NestB_DrownRow_Loop:  lda     $03,s
         bne     NestB_DrownRow_Next
         lda     a:ABS16(wBlackNestFlags),x
         beq     NestB_DrownRow_Next
+        ; kind = (flags & $7F) >> 3
         and     #$7F
         lsr     a
         lsr     a
@@ -163,7 +165,7 @@ NestB_DrownRow_Done:  ply
         ply
         ply
         rtl
-; Red twin of NestB_DrownRow.
+; NestC_DrownRow: red twin of NestB_DrownRow.
 NestC_DrownRow:
         pha
         pha
@@ -199,11 +201,16 @@ NestC_DrownRow_Done:  ply
         ply
         ply
         rtl
-; Adds a surface creature (flags wSurfAddBesideFlags, state EFB3, aux EFB5) on the first of the 8 cells around
-; (wSurfAddBesideX, EFAF) whose terrain is < TERRAIN_ENTRANCE; nothing if none (an ant leaving its nest).
+; Surf_AddBeside: puts a creature leaving the nest on the surface. In: wSurfAddBesideX/Y
+; (entrance), wSurfAddBesideFlags/State/Aux. Takes the first of the 8 neighbours (heading
+; order N, NE, ...) in bounds with terrain < TERRAIN_ENTRANCE; occupancy is not checked and
+; SurfOcc is not stamped. Returns A = 1 if placed, 0 if no free cell.
+; aux: state 6 keeps its aux; states 3/7 get 0; others get 120 (nest scent to lay) when
+; leaving their own colony's half of the map (black x < 64, red x > 64), else 0.
 Surf_AddBeside:
-        stz     a:ABS16(wSurfScanNeighborsTemp2)
-Surf_AddBeside_Loop:  lda     a:ABS16(wSurfScanNeighborsTemp2)
+        ; try headings 0-7
+        stz     a:ABS16(wAddBesideDir)
+Surf_AddBeside_Loop:  lda     a:ABS16(wAddBesideDir)
         cmp     #$0008
         beq     Surf_AddBeside_ScanDone
         asl     a
@@ -211,17 +218,17 @@ Surf_AddBeside_Loop:  lda     a:ABS16(wSurfScanNeighborsTemp2)
         lda     f:::Bank02::HeadingDY,x
         clc
         adc     a:ABS16(wSurfAddBesideY)
-        sta     a:ABS16(wSurfScanNeighborsTemp1)
+        sta     a:ABS16(wAddBesideCellY)
         tay
         lda     f:::Bank02::HeadingDX,x
         clc
         adc     a:ABS16(wSurfAddBesideX)
-        sta     a:ABS16(wSurfScanNeighborsTemp0)
+        sta     a:ABS16(wAddBesideCellX)
         tax
         jsl     ::Bank03::InMapBounds
         beq     Surf_AddBeside_NextHeading
-        ldx     a:ABS16(wSurfScanNeighborsTemp0)
-        ldy     a:ABS16(wSurfScanNeighborsTemp1)
+        ldx     a:ABS16(wAddBesideCellX)
+        ldy     a:ABS16(wAddBesideCellY)
         jsl     MapIndex128
         lda     #$0000
         sep     #$20
@@ -231,30 +238,31 @@ Surf_AddBeside_Loop:  lda     a:ABS16(wSurfScanNeighborsTemp2)
         .a16
         cmp     #TERRAIN_ENTRANCE
         bcc     Surf_AddBeside_ScanDone
-Surf_AddBeside_NextHeading:  inc     a:ABS16(wSurfScanNeighborsTemp2)
+Surf_AddBeside_NextHeading:  inc     a:ABS16(wAddBesideDir)
         bra     Surf_AddBeside_Loop
-Surf_AddBeside_ScanDone:  lda     a:ABS16(wSurfScanNeighborsTemp2)
+Surf_AddBeside_ScanDone:  lda     a:ABS16(wAddBesideDir)
         cmp     #$0008
         bne     Surf_AddBeside_FoundCell
         lda     #$0000
         rtl
+; write the new slot at index wSurfaceCount
 Surf_AddBeside_FoundCell:  ldx     a:ABS16(wSurfaceCount)
         sep     #$20
         .a8
-        lda     a:ABS16(wSurfScanNeighborsTemp0)
+        lda     a:ABS16(wAddBesideCellX)
         sta     a:ABS16(wSurfaceX),x
-        lda     a:ABS16(wSurfScanNeighborsTemp1)
+        lda     a:ABS16(wAddBesideCellY)
         sta     a:ABS16(wSurfaceY),x
         lda     a:ABS16(wSurfAddBesideFlags)
         sta     a:ABS16(wSurfaceFlags),x
         lda     a:ABS16(wSurfAddBesideState)
         sta     a:ABS16(wSurfaceState),x
         cmp     #$06
-        bne     Surf_AddBeside_NotSoldierKind
+        bne     Surf_AddBeside_NotCommanded
         lda     a:ABS16(wSurfAddBesideAux)
         sta     a:ABS16(wSurfaceAux),x
         bra     Surf_AddBeside_Place
-Surf_AddBeside_NotSoldierKind:  stz     a:ABS16(wSurfaceAux),x
+Surf_AddBeside_NotCommanded:  stz     a:ABS16(wSurfaceAux),x
         lda     a:ABS16(wSurfAddBesideState)
         cmp     #$03
         beq     Surf_AddBeside_Place
@@ -275,6 +283,7 @@ Surf_AddBeside_Black:  lda     a:ABS16(wSurfAddBesideX)
         bcs     Surf_AddBeside_Place
         lda     #$78
         sta     a:ABS16(wSurfaceAux),x
+; count++ (compacting first if 999 are used); see bugs: no check before the write
 Surf_AddBeside_Place:  rep     #$20
         .a16
         lda     a:ABS16(wSurfaceCount)
@@ -289,6 +298,8 @@ Surf_AddBeside_TableFull:  jsl     CompactSurface
         inc     a:ABS16(wSurfaceCount)
 Surf_AddBeside_Done:  lda     #$0001
         rtl
+; Surface_Add: appends a surface creature from wNestAddX/Y/State/Flags/Aux and stamps its
+; flags into SurfOcc. Does nothing when the table holds NUM_SURFACE_SLOTS.
 Surface_Add:
         lda     a:ABS16(wSurfaceCount)
         cmp     #NUM_SURFACE_SLOTS

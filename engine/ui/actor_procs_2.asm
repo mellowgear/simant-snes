@@ -357,7 +357,7 @@ ActorProc_49_MowerOverview_DirFlipTable:  .byte   $00
         .byte   $00
         .byte   $40
         .byte   $20
-; kind $4A: surface overview: mower part shown while wMowerEngineOn (?)
+; kind $4A: surface overview: mower part, drawn only while the mower is in your cell with its engine on (Full Game; never seen)
 ActorProc_4A_MowerOverviewEngine:
         lda     f:wMowerLocalTimer
         bne     @Skip
@@ -3230,9 +3230,9 @@ ActorProc_40_ScenarioCursor_State1:  lda     #$00
         xba
         lda     z:UIDP(wScenario)
         tax
-        lda     Data01_9C08,x
+        lda     ScenarioIconY,x
         sta     a:ACTOR_Y,y
-        lda     Data01_9C00,x
+        lda     ScenarioIconX,x
         sta     a:ACTOR_X,y
         tyx
         lda     z:UIDP(wScenario)
