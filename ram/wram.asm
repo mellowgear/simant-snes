@@ -11,16 +11,16 @@
 
 ; ------------------------------------------------------------------------------
 ; Kernel: NMI round-robin task switcher (NMI $00:803E, tail $00:80D0-$8100)
-; Four task slots, one word each, indexed by Y = task*2. Two tasks are used: the sim thread
-; ($02:8024, 1-frame slice) and the UI/display thread whose reload value is wSimSpeed.
+; Four task slots, one word each, indexed by Y = task*2. Two tasks are used:
+; MainLoop (Y=2, 1-frame slice) and SimThread ($02:8024, Y=4) whose reload value is wSimSpeed.
 
 wCurrentTask                 = $7E0000 ; [2] running task slot *2 (NMI round robin saves S at wTaskSavedSP,y)
 wTaskCount                   = $7E0002 ; [2] number of tasks *2 (CreateTask $00:8113, NMI round robin)
 wTaskSavedSP                 = $7E000A ; [8] saved stack pointer per task (4 words)
 wTaskSliceReload             = $7E0012 ; [8] frames per slice, reload value per task (4 words); [0,1,1,0] Fast, [0,1,3,0] Slow
-wSimSpeed                    = $7E0016 ; [2] speed: = wTaskSliceReload+4 (UI task reload). 1 Fast 2 Normal 3 Slow (SPEED_*)
+wSimSpeed                    = $7E0016 ; [2] speed: = wTaskSliceReload+4 (sim task reload). 1 Fast 2 Normal 3 Slow (SPEED_*)
 wTaskSliceCounter            = $7E001A ; [8] frames left in the current slice per task (4 words)
-wSimSpeedCounter             = $7E001E ; [2] slice counter of the UI task (= wTaskSliceCounter+4); reloaded from wSimSpeed
+wSimSpeedCounter             = $7E001E ; [2] slice counter of the sim task (= wTaskSliceCounter+4); reloaded from wSimSpeed
 wTaskActive                  = $7E0022 ; [8] nonzero = task runnable (4 words)
 
 ; ------------------------------------------------------------------------------
@@ -179,21 +179,21 @@ wTextColor                   = $7E002D ; [1] bitmap-text pen colour for DrawChar
 wMenuPalette                 = $7E002E ; [1] tile attribute of normal menu/ticker text (copied to wTextAttr)
 wMenuHighlightPalette        = $7E002F ; [1] tile attribute of the highlighted menu item (FlashMenuCursor blinks $2E/$2F)
 wTextBoxBorders              = $7E0030 ; [1] nonzero = OpenTextBox draws the box border rows (DrawTextBox*Edge)
-wUnk0031                     = $7E0031 ; [1] (?) cleared by InitGameState
+wUnused0031                  = $7E0031 ; [1] written, never read: cleared by InitGameState
 wSoundSet                    = $7E0032 ; [1] sound set loaded by SoundEntry_LoadSet; $FF = none (GM_MainMenu reloads set 0 when nonzero)
 wSfxCommand                  = $7E0038 ; [3] last command sent to APU ports 1-3 (wMusicCommand+1..+3), cleared by InitGameState
 wSoundTestValues             = $7E003F ; [5] hidden sound test: five values edited with the pad ($3F-$43; $40-$43 shown as APU port values)
 wControlPanelNumbers         = $7E0044 ; [1] control panel: show numbers instead of bars (ControlPanel_ToggleNumbers flips it)
 wGraphSlots                  = $7E0045 ; [4] evaluation screen: graph id shown in each of the four slots ($FF free; ToggleGraphSlot)
-wCursorDragX                 = $7E0049 ; [2] (?) cursor actor: drag/hold x read by ActorProc_02_Cursor; cleared by screen inits
-wCursorHotspotY              = $7E004B ; [1] (?) cursor actor: y offset set per screen ($18 in the encyclopedia)
+wCursorTile                  = $7E0049 ; [2] cursor actor ACTOR_TILE (base tile), copied by ActorProc_02_Cursor; set per screen
+wCursorAttr                  = $7E004B ; [1] cursor actor ACTOR_ATTR (sprite attr >> 1), set per screen ($18 in the encyclopedia)
 wHouseViewMode               = $7E004C ; [1] house screen view (map/graph), read by the scene actors (mower, human, cat)
 wHouseGraphView              = $7E004D ; [1] house screen: strength graph view index (House_CycleGraphView)
 wEventPopupIndex             = $7E004E ; [1] event popup number (ShowEventPopup: message & $0F); bit 7 = no popup
 wPanelOpen                   = $7E004F ; [1] (?) house/control panel popup open; ShowEventPopup tests it for the big popup
 wMapTableIndex               = $7E0050 ; [1] (?) per-map table index stored by GM_BuildMap, added in PutNestTerrainTile
-wHouseState52                = $7E0052 ; [1] (?) house screen state, cleared on entry/exit
-wUnk0053                     = $7E0053 ; [1] (?) cleared by GM_BuildMap
+wHousePopupStep                = $7E0052 ; [1] (?) house screen state, cleared on entry/exit
+wUnused0053                  = $7E0053 ; [1] written, never read: cleared by GM_BuildMap
 wHouseBusy                   = $7E0054 ; [1] house screen: nonzero = busy (B refuses to leave); set by FullGameHandler
 wSavedGameLoaded             = $7E0055 ; [1] (?) main menu: set when a saved game was loaded (read by GM_BuildMap)
 wEncyclopediaTopic           = $7E0056 ; [1] encyclopedia topic/page
@@ -202,7 +202,7 @@ wMouseSpeedTarget            = $7E0073 ; [2] per port: wanted mouse sensitivity 
 wMouseSpeedRead              = $7E0075 ; [2] per port: sensitivity read back from the mouse
 wMouseDeltaY                 = $7E0077 ; [2] per port: mouse y displacement (sign+magnitude); pad emulation in ReadJoypadMenuKeys
 wMouseDeltaX                 = $7E0079 ; [2] per port: mouse x displacement
-wUnk007E                     = $7E007E ; [1] (?) read by ScenarioSelect_CheckConfirm (byte after wMouseButtonsPressed port 2)
+wMouse2ButtonsPressed                     = $7E007E ; [1] port 2 buttons newly pressed (wMouseButtonsPressed+1); a click there on scenario select unlocks all 8 scenarios
 wMouseButtonsPrev            = $7E007F ; [2] per port: buttons of the previous read
 wMouseSpeedSetting           = $7E0081 ; [1] Options > mouse speed: number of RotateMouseSpeedBits steps
 
@@ -245,10 +245,10 @@ wSpriteTile                  = $7E013B ; [1] sprite argument: tile number (also 
 wSpriteTileHigh              = $7E013C ; [1] sprite argument: bit 0 = tile number bit 8
 wSpriteAttr                  = $7E013D ; [1] sprite argument: attributes >>1 (vh pp ccc)
 wSpriteHalfSize              = $7E013E ; [2] half of the small sprite size (SetObjSizeTable from OBSEL)
-wSpriteHalfSizeLarge         = $7E0140 ; [2] half of the large sprite size (used when ACTOR_BANK bit 7)
+wSpriteHalfSizeLarge         = $7E0140 ; [2] half of the large sprite size (used when ACTOR_ATTR bit 7)
 wSpriteSize42                = $7E0142 ; [2] (?) third ObjSizeTable value
 wSpriteShadowOffset          = $7E0144 ; [1] DrawActorSprite: shadow sprite at +this,+this (0 = none)
-wUnk0145                     = $7E0145 ; [1] (?) cleared by InitGameState with wSpriteShadowOffset
+wUnused0145                  = $7E0145 ; [1] written, never read: cleared by InitGameState with wSpriteShadowOffset
 wYellowCarrySpriteX          = $7E0152 ; [2] second sprite of the yellow ant actor (carried item): x. Was misnamed wViewScrollX
 wYellowCarrySpriteY          = $7E0154 ; [2] carried item sprite y. Was misnamed wViewScrollY
 wYellowCarrySpriteAttr       = $7E0156 ; [1] carried item sprite attributes; 0 = none
@@ -345,26 +345,28 @@ wBitmapSavedX                = $7E01FD ; [2] bitmap library: saved X
 ; ------------------------------------------------------------------------------
 ; sim page read by the UI (wave 9)
 
-wHuman34                     = $7E0234 ; [2] (?) human state word read by the house human scene actor
-wMower44                     = $7E0244 ; [2] (?) mower state word read by the house mower scene actor
+wHumanSpriteFlip                     = $7E0234 ; [2] (?) human state word read by the house human scene actor
+wMowerSpriteFlip                     = $7E0244 ; [2] (?) mower state word read by the house mower scene actor
 wFoundObjectIndex            = $7E025C ; [2] Find*ObjectAt: index of the object found
 wFindObjectId                = $7E025E ; [2] Find*ObjectAt / *_ShowAntInfo: occupant id searched for
 wFindObjectLayer             = $7E0260 ; [2] layer searched (1 surface, 2/3 nests)
 wFindObjectX                 = $7E0262 ; [2] tile x searched (from wToolTargetX)
 wFindObjectY                 = $7E0264 ; [2] tile y searched
-wUnk0269                     = $7E0269 ; [1] (?) set by InitGameState
+wYACmdMode                   = $7E0268 ; [2] yellow ant order mode this step (copied from wClickCommand: 0 walk, 1 go to cell, 3 attack, 4 beg food)
+wUnused0269                  = $7E0269 ; [1] written, never read: set by InitGameState
 wClickCommand                = $7E026A ; [2] close-up click result passed to the sim (0 = left click)
 wToolTargetX                 = $7E0270 ; [2] tool target tile x (SetDigTarget, clamped)
 wToolTargetY                 = $7E0272 ; [2] tool target tile y
 wToolKind                    = $7E0274 ; [2] tool / dig kind (SetDigTarget A)
+wYAStepCount                 = $7E027A ; [2] yellow ant order step counter (energy drain timing)
 wToolTarget7C                = $7E027C ; [2] set to $FFFE by SetDigTarget (?)
 wCasteWorkers                = $7E027E ; [2] caste share 1 (control panel)
 wCasteSoldiers               = $7E0280 ; [2] caste share 2
 wCasteBreedersA              = $7E0282 ; [2] caste share 3, half of the third panel ratio
 wCasteBreedersB              = $7E0284 ; [2] caste share 3, other half
 wCasteAuto                   = $7E0288 ; [1] caste panel Auto flag (SetAutoCasteShares)
-wDiggerRatio                 = $7E028A ; [2] behaviour triangle ratio 3 (with wNurseRatio)
-wForagerRatio                = $7E028C ; [2] behaviour triangle ratio 2
+wForagerRatio                = $7E028A ; [2] behaviour share: forage (PickDefaultState group 2); triangle ratio C
+wDiggerRatio                 = $7E028C ; [2] behaviour share: dig (group 4); triangle ratio B
 wCastePanelA                 = $7E0290 ; [2] caste panel copy of wCasteWorkers
 wCastePanelB                 = $7E0292 ; [2] caste panel copy of wCasteSoldiers
 wCastePanelC                 = $7E0294 ; [2] caste panel: breeders A+B
@@ -375,7 +377,7 @@ wPuffQueueTail               = $7E02A1 ; [2] cell puff ring tail
 wFlyAwayQueueHead            = $7E02A3 ; [2] fly-away ring ($0BA0) head
 wFlyAwayQueueTail            = $7E02A5 ; [2] fly-away ring tail
 wOverviewLayer               = $7E02B2 ; [1] (?) layer of the overview/mini-map (+1 compared with wYellowLayer)
-wPlayActive                  = $7E02B3 ; [1] (?) nonzero while a game is being played (cursor, game over, build map)
+wInCloseUp                  = $7E02B3 ; [1] (?) nonzero while a game is being played (cursor, game over, build map)
 wFollowYellowPending         = $7E02B5 ; [1] FollowYellowLayer: switch to Yellow's layer view next frame
 wNmiTask4Count               = $7E02B9 ; [2] NMIs that interrupted task slot 4 (no other reader)
 wToolPending                 = $7E02C1 ; [2] set to 1 by SetDigTarget (?)

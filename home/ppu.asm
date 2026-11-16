@@ -1,4 +1,10 @@
 ; PPU register setup helpers.
+
+; Common reset for every screen: no actors or sprites, empty rain/puff/fly-away queues,
+; scroll 0, close-up map and BG3 map $7800 cleared, VRAM and palette queues empty,
+; BG1-3+OBJ on, no windows/colour math/DMA/Mode 7, black fixed colour, gfx frames
+; invalid ($FF, so nothing re-uploads), ticker and pause off, cursor centred, mosaic size 1
+; (none) on BG1-4. Also clears APUIO2.
 ResetPpuState:
         stz     APUIO2
         jsl     ResetActorSlots
@@ -51,6 +57,8 @@ ResetPpuState:
         rts
 
 ; ----------------------------------------------------------------------------
+; Default VRAM layout (word addresses): BG1 tiles $0000, BG2 $3000, BG3/BG4 $6000; maps
+; BG1 $7000, BG2 $7400, BG3 $7800, BG4 $7C00 (32x32 each).
 SetBgMapAddrs:
         lda     #$30
         sta     BG12NBA
@@ -67,7 +75,8 @@ SetBgMapAddrs:
         rts
 
 ; ----------------------------------------------------------------------------
-; spawn column of view icon actors ($32) at x=$18
+; Spawn the six view icons (frames 2-12) in a column at x=$18, y=$18..$68, plus a hotspot
+; actor for ViewIconColumnHotspots. wMenuSelection = $FFFF (nothing chosen).
 SpawnViewIconsColumn:  ldx     #$0018
         ldy     #$0018
         lda     #ACTOR_KIND_VIEW_ICON
@@ -120,7 +129,7 @@ SpawnViewIconsColumn:  ldx     #$0018
         rts
 
 ; ----------------------------------------------------------------------------
-; spawn row of view icon actors ($32) at y=$10
+; As SpawnViewIconsColumn, but a row at y=$10, x=$18..$68 (ViewIconRowHotspots).
 SpawnViewIconsRow:  ldx     #$0018
         ldy     #$0010
         lda     #ACTOR_KIND_VIEW_ICON

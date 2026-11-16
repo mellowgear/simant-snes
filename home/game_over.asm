@@ -81,7 +81,8 @@ FullGameHandler:
         rts
 
 ; ----------------------------------------------------------------------------
-        bra     @blackQueenAlive
+        bra     @blackQueenAlive        ; unreachable
+; Queen lost but the colony still holds 2+ sections: carry on in the house (mode $28).
 @blackHasArea:  lda     #$2A
         jsr     ShowMessage
         lda     #$28
@@ -118,7 +119,7 @@ FullGameHandler:
 
 ; ----------------------------------------------------------------------------
 ; mode $23: end-of-game screen (mosaic), dispatch on wGameMode via GameOverTable
-GM_GameOver:  lda     a:ABS16(wPlayActive)
+GM_GameOver:  lda     a:ABS16(wInCloseUp)
         bne     @noMosaic
         lda     #$11
         sta     MOSAIC
@@ -163,6 +164,8 @@ EndCheck_ScenarioWon:  stz     APUIO0
         beq     @lost
         lda     #$30
         sta     z:UIDP(wMainMode)
+; Won: mating flight (mode $30). Only beating the newest scenario unlocks the next and
+; offers a save; after the 8th, wScenarioReached = 8 skips the save and goes to autumn ($3E).
         lda     z:UIDP(wScenario)
         cmp     z:UIDP(wScenarioReached)
         bne     @done
@@ -200,6 +203,7 @@ EndCheck_BlackTakeover:  stz     APUIO0
         jsr     ShowMessage
         lda     #$3C
         sta     z:UIDP(wMainMode)
+; no return after the lose branch: a takeover in the same frame would override mode $3C
 @blackQueenAlive:  lda     a:ABS16(wRedArea)
         bne     @done
         lda     a:ABS16(wBlackArea)
@@ -212,7 +216,8 @@ EndCheck_BlackTakeover:  stz     APUIO0
 @done:  rts
 
 ; ----------------------------------------------------------------------------
-; save-slot menu (skipped when $12=8): build slot list, pick slot, confirm, save
+; Save menu after a scenario win (skipped when wScenarioReached = 8): pick slot 1-4; on
+; cancel, "quit without saving?" yes/no (no = back to the list). Saves via SaveGameToSlot.
 SaveGameMenu:  lda     z:UIDP(wScenarioReached)
         cmp     #$08
         bne     @menu
@@ -308,7 +313,9 @@ SaveGameToSlot:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; A = slot: restore clock and $12 from SRAM slot; carry set if slot valid
+; A = slot 0-3: restore clock and wScenarioReached from SRAM $70:7FC0+slot*16.
+; Valid = minutes/seconds/frames < 60 and clock not all zero (hours and the scenario byte
+; are not checked); on failure the clock is partly overwritten. Out: carry set = loaded.
 LoadGameFromSlot:  xba
         lda     #$00
         xba
@@ -332,30 +339,30 @@ LoadGameFromSlot:  xba
         lda     [wSaveSlotPtr-$7E0100],y
         iny
         cmp     #$3C
-        bcc     @hoursOk
+        bcc     @minutesValid
         clc
         rts
 
 ; ----------------------------------------------------------------------------
-@hoursOk:  sta     z:UIDP(wClockMinutes)
+@minutesValid:  sta     z:UIDP(wClockMinutes)
         lda     [wSaveSlotPtr-$7E0100],y
         iny
         cmp     #$3C
-        bcc     @minutesOk
+        bcc     @secondsValid
         clc
         rts
 
 ; ----------------------------------------------------------------------------
-@minutesOk:  sta     z:UIDP(wClockSeconds)
+@secondsValid:  sta     z:UIDP(wClockSeconds)
         lda     [wSaveSlotPtr-$7E0100],y
         iny
         cmp     #$3C
-        bcc     @secondsOk
+        bcc     @framesValid
         clc
         rts
 
 ; ----------------------------------------------------------------------------
-@secondsOk:  sta     z:UIDP(wClockFrames)
+@framesValid:  sta     z:UIDP(wClockFrames)
         ora     z:UIDP(wClockSeconds)
         ora     z:UIDP(wClockMinutes)
         ora     z:UIDP(wClockHours)

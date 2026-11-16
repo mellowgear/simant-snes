@@ -30,9 +30,9 @@ GM_Encyclopedia_Init:  jsr     DisableNmi
         sta     z:UIDP(wTextMapHigh)
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         lda     #ACTOR_KIND_MENU_HOTSPOTS
         jsl     SpawnActor
         rep     #$20
@@ -98,7 +98,9 @@ GM_Encyclopedia_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $2F: back to the main menu (mode $16)
+; mode $2F: the encyclopedia itself; runs until exit, then mode $16. 30 pages are
+; messages $00-$1D (ShowMessage -> ShowEncyclopediaPicture), in five topics starting at
+; $00/$06/$11/$14/$1A. Hotspots 0-4 pick a topic, 5 exit, 6 next page, 7 scroll.
 GM_Encyclopedia:  jsr     FadeInMosaic
 ; Reset selection, set index cursor bounds and redraw topic menu
 Encyclopedia_ShowIndex:  lda     #$FF
@@ -132,7 +134,8 @@ Encyclopedia_FadeToMenu:  jsr     StopMusicAndFadeOutMosaic
         rts
 
 ; ----------------------------------------------------------------------------
-; Mosaic out, show encyclopedia page $56, redraw page menu, mosaic in
+; Mosaic out, show page wEncyclopediaTopic, redraw the page menu, mosaic in.
+; wTextLines = page lines - 4 = scroll steps left.
 Encyclopedia_ShowPage:  jsr     SetEncyclopediaPageCursorBounds
         jsr     MosaicFadeOut
         jsr     WaitFrame
@@ -215,7 +218,7 @@ Encyclopedia_NextPage:  inc     a:ABS16(wEncyclopediaTopic)
 @endOfTopic:  jmp     Encyclopedia_ShowIndex
 
 ; ----------------------------------------------------------------------------
-; Scroll page text up 10 lines (counter $90)
+; Scroll the page text 10 px (BG3 VOFS, 1 px a frame) while wTextLines steps remain.
 Encyclopedia_ScrollText:  dec     z:UIDP(wTextLines)
         bpl     @reload
         jmp     Encyclopedia_PageInput

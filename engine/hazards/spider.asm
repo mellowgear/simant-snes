@@ -170,7 +170,7 @@ Spider_Tick:
         sta     z:SIMDP(wSpiderHeading)
         asl     a
         tax
-        lda     $68
+        lda     z:SIMDP(wYACmdMode)
         cmp     #$0000
         beq     @possess_step
         lda     a:ABS16(wSpiderPossessHomeDist)
@@ -485,7 +485,7 @@ Spider_State2_Chase:
         bne     @possess_redraw
         stz     z:SIMDP(wSpiderPlayerCommand)
 @possess_redraw:  lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         jmp     Spider_Return
 
 ; ----------------------------------------------------------------------------
@@ -663,7 +663,7 @@ Spider_State2_Chase:
         lsr     a
         sta     z:SIMDP(wYellowY)
         lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         jmp     Spider_CheckBounds
 
 ; ----------------------------------------------------------------------------
@@ -696,7 +696,7 @@ Spider_State3_Eat_Eat:  lda     z:SIMDP(wYellowPossessMode)
         bne     @possess_redraw
         stz     z:SIMDP(wSpiderPlayerCommand)
 @possess_redraw:  lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
 @after_possess:  lda     z:SIMDP(wSpiderVictim)
         cmp     #SPIDER_VICTIM_NONE
         bne     @has_victim

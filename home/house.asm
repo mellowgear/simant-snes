@@ -1,6 +1,10 @@
-; House screen (modes $28-$29).
-; mode $28: House screen (house roof); FullGameHandler enters it (message $2A) when END flag $10 is set
-; while wBlackArea >= 2
+; Mode $28: set up the House screen. BG mode 1: BG1 = house picture and the yard bitmap (chars
+; $0000, the bitmap is uploaded at $2000), BG2 chars $6000 (house graphics), BG3 = font/text
+; (chars $2000 (?), map high byte $70); sprites at $4000 (OBSEL $02). Spawns the cursor, menu
+; hotspots (HouseHotspots), the scene actors, three menu icons and the rain spawner; music $18.
+; Starts in the yard map view (wHouseViewMode 0), graph view 7 (all rows). Fades in with mosaic.
+; Entered from the Records menu, or by FullGameHandler (message $2A) when END flag $10 is set while
+; wBlackArea >= 2.
 GM_House_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -32,9 +36,9 @@ GM_House_Init:  jsr     DisableNmi
         sta     z:UIDP(wTextMapHigh)
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$98
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         lda     #ACTOR_KIND_MENU_HOTSPOTS
         jsl     SpawnActor
         rep     #$20
@@ -121,6 +125,7 @@ GM_House_Init:  jsr     DisableNmi
         ldx     #$3800
         ldy     #$2000
         jsr     DmaToVram
+        ; BG3 map at $7800: tiles $1C00.. counting up, a full-screen window onto the bitmap (?)
         ldx     #$7800
         lda     #$1C
         xba
@@ -131,7 +136,7 @@ GM_House_Init:  jsr     DisableNmi
         jsr     DmaPalette512
         lda     #$18
         jsl     f:PlayMusic
-        stz     a:ABS16(wHouseState52)
+        stz     a:ABS16(wHousePopupStep)
         lda     #$07
         sta     a:ABS16(wHouseGraphView)
         lda     #$08
@@ -144,7 +149,11 @@ GM_House_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $29: House screen loop
+; Mode $29: House loop. Runs the popup and redraw steps (each restarts the loop when it did
+; something), pops sim messages, follows the yellow ant, checks game over.
+; Menu items go through HouseMenuJumpTable. A click on a new yard section: if it has no black ants,
+; message $38; else stop the sim at a safe point, clear dead colonies' strengths, make it the
+; current section and start a new level there (mode $19). B or right click leaves (House_CancelOrExit).
 GM_House:  lda     a:ABS16(wSimSpeed)
         sta     a:ABS16(wSimSpeedCounter)
         inc     a:ABS16(wTaskActive+4)
@@ -162,7 +171,7 @@ GM_House:  lda     a:ABS16(wSimSpeed)
         lda     #$1E
         sta     z:UIDP(wNmiVramJob)
         jsr     WaitFrame
-        stz     a:ABS16(wHouseState52)
+        stz     a:ABS16(wHousePopupStep)
         jsr     WaitButtonsReleased
         bra     GM_House
 @noMessage:  jsr     FollowYellowLayer
@@ -204,11 +213,12 @@ GM_House:  lda     a:ABS16(wSimSpeed)
         lda     #$1E
         sta     z:UIDP(wNmiVramJob)
         jsr     WaitFrame
-        stz     a:ABS16(wHouseState52)
+        stz     a:ABS16(wHousePopupStep)
         jsr     WaitButtonsReleased
         jmp     GM_House
 
 ; ----------------------------------------------------------------------------
+        ; unreachable
         bra     @noCellClick
 @cellHasBlackAnts:  lda     #$2E
         jsl     f:PlaySfx3
@@ -251,7 +261,8 @@ GM_House:  lda     a:ABS16(wSimSpeed)
         jmp     @Loop
 
 ; ----------------------------------------------------------------------------
-; B/right-click: refuse if busy ($54) else run LA3BD and exit house
+; B / right click: refused with message $20 while wHouseBusy; else leave to the view the map menu
+; last chose (MapView_SetExitMode).
 House_CancelOrExit:  lda     a:ABS16(wHouseBusy)
         beq     @notBusy
         lda     #$20
@@ -259,10 +270,11 @@ House_CancelOrExit:  lda     a:ABS16(wHouseBusy)
         jmp     GM_House
 
 ; ----------------------------------------------------------------------------
+        ; unreachable
         lda     #$FF
         sta     z:UIDP(wMenuSelection)
 @notBusy:  jsr     MapView_SetExitMode
-; end house screen with mosaic fade out, set $4F
+; Stop the sim task, fade out (music stop + mosaic), wPanelOpen=1.
 House_StopAndFadeOut:  stz     a:ABS16(wTaskActive+4)
         jsr     StopMusicAndFadeOutMosaic
         lda     #$01
@@ -270,12 +282,13 @@ House_StopAndFadeOut:  stz     a:ABS16(wTaskActive+4)
         rts
 
 ; ----------------------------------------------------------------------------
-; menu selection handlers for house screen
+; Menu items of the House screen: map view, graph view, exit
 HouseMenuJumpTable:  .addr   House_ToggleMapView
         .addr   House_CycleGraphView
         .addr   House_CancelOrExit
 ; ----------------------------------------------------------------------------
-; menu 0: toggle map views ($4C) and reload BG map
+; Menu 0: from the graph view, redraw the yard map; else toggle wHouseViewMode 0 <-> 1 (house
+; picture / plain map). Reloads the BG map.
 House_ToggleMapView:  lda     a:ABS16(wHouseViewMode)
         cmp     #$02
         bne     @toggleYardView
@@ -297,7 +310,8 @@ House_ToggleMapView:  lda     a:ABS16(wHouseViewMode)
         jmp     GM_House
 
 ; ----------------------------------------------------------------------------
-; menu 1: switch to / cycle the strength graph view ($4D)
+; Menu 1: enter the strength graph view (wHouseViewMode 2), or if already in it step
+; wHouseGraphView 7 (all rows), 6, ... 0 (one row each). Redraws the graph.
 House_CycleGraphView:  lda     a:ABS16(wHouseViewMode)
         cmp     #$02
         bne     @enterGraphView
@@ -322,7 +336,8 @@ House_CycleGraphView:  lda     a:ABS16(wHouseViewMode)
         jmp     GM_House
 
 ; ----------------------------------------------------------------------------
-; zero strength grid cell for current section if a colony has no queen
+; Before leaving a section: zero its black (or red) strength in the Full Game grid if that colony
+; has no queen (wBlackQueens / wRedQueenAlive).
 House_ClearDeadColonyStrength:  lda     #$00
         xba
         lda     f:wCurSectionY
@@ -352,7 +367,7 @@ House_ClearDeadColonyStrength:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; carry set + X = grid offset if A/left-click on a new 7x7 yard cell
+; Pad A newly pressed or left mouse click: House_PickCellAtCursor. Else carry clear.
 House_CheckCellClick:  lda     a:ABS16(wMouseConnected)
         bne     @mouseClick
         lda     z:UIDP(wJoyPressed)
@@ -370,7 +385,8 @@ House_CheckCellClick:  lda     a:ABS16(wMouseConnected)
         rts
 
 ; ----------------------------------------------------------------------------
-; convert cursor to yard cell $93/$94; carry set if valid and not current
+; Cursor -> yard section wCellX/Y (HouseScreenToCell). Output: carry set and X = grid offset
+; ((Y*8+X)*2) if it is inside 7x7 and not the current section.
 House_PickCellAtCursor:  lda     z:UIDP(wCursorX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wCursorY)
@@ -414,7 +430,8 @@ House_PickCellAtCursor:  lda     z:UIDP(wCursorX)
         rts
 
 ; ----------------------------------------------------------------------------
-; if flag 7F:EE60 set, redraw current house view; carry = redrawn
+; If the sim raised wYardSectionPassFlag (a section changed hands), clear it and redraw the current
+; view (HouseRedrawJumpTable). Output: carry set if redrawn.
 House_CheckRedrawRequest:  lda     f:wYardSectionPassFlag
         bne     @redraw
         clc
@@ -434,12 +451,12 @@ House_CheckRedrawRequest:  lda     f:wYardSectionPassFlag
         rts
 
 ; ----------------------------------------------------------------------------
-; redraw handlers per view mode $4C
+; Redraw handler per wHouseViewMode: map, map, graph
 HouseRedrawJumpTable:  .addr   House_RedrawMap
         .addr   House_RedrawMap
         .addr   House_RedrawGraph
 ; ----------------------------------------------------------------------------
-; rebuild yard strength map bitmap and queue VRAM upload
+; Rebuild the yard map bitmap and queue its upload (VRAM job $16), NMI off meanwhile.
 House_RedrawMap:  jsr     WaitFrame
         jsr     DisableNmi
         jsr     DrawHouseYardMap
@@ -450,7 +467,7 @@ House_RedrawMap:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
-; rebuild strength bar graph bitmap and queue VRAM upload
+; Rebuild the strength graph bitmap and queue its upload (VRAM job $16).
 House_RedrawGraph:  jsr     WaitFrame
         jsr     DisableNmi
         jsr     DrawHouseStrengthGraph
@@ -461,7 +478,7 @@ House_RedrawGraph:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
-; draw the 8x8 isometric grid lines into the bitmap
+; Draw the 8+8 lines of the 7x7 isometric grid in colour 1.
 DrawHouseGridLines:  lda     #$01
         jsl     SetBitmaskBytes
         lda     #$07
@@ -489,7 +506,8 @@ DrawHouseGridLines:  lda     #$01
         rts
 
 ; ----------------------------------------------------------------------------
-; draw isometric floor, grid and per-cell strength bars (row $4D or all)
+; Graph view: clear the bitmap, fill the floor rhombus (83 spans of colour 3), draw the grid and the
+; strength bars for every section (wHouseGraphView 7) or for row wHouseGraphView only.
 DrawHouseStrengthGraph:  jsl     PushDataBank7E
         jsl     ClearBitmapBuffer
         lda     #$03
@@ -540,7 +558,8 @@ DrawHouseStrengthGraph:  jsl     PushDataBank7E
         rts
 
 ; ----------------------------------------------------------------------------
-; draw black and red strength bars for cell ($93,$94)
+; Bars for section (wCellX, wCellY): black (colour 1) and red (colour 2) bars standing on the cell,
+; each strength/4 pixels tall. Uses wPointX/Y and wPointBackupX/Y.
 DrawHouseStrengthBars:  lda     #$00
         xba
         lda     z:UIDP(wCellY)
@@ -588,7 +607,7 @@ DrawHouseStrengthBars:  lda     #$00
         sep     #$20
         .a8
         ldy     z:UIDP(wPointY)
-        jsl     DrawVLine
+        jsl     FillRect
         lda     #$02
         jsl     SetBitmaskBytes
         rep     #$20
@@ -613,11 +632,11 @@ DrawHouseStrengthBars:  lda     #$00
         sep     #$20
         .a8
         ldy     z:UIDP(wPointY)
-        jsl     DrawVLine
+        jsl     FillRect
         rts
 
 ; ----------------------------------------------------------------------------
-; draw all 7x7 yard cells colored by colony ownership plus grid
+; Map view: clear the bitmap, fill all 49 sections by owner, draw the grid.
 DrawHouseYardMap:  jsl     PushDataBank7E
         jsl     ClearBitmapBuffer
         lda     #$06
@@ -634,7 +653,7 @@ DrawHouseYardMap:  jsl     PushDataBank7E
         rts
 
 ; ----------------------------------------------------------------------------
-; fill cell ($93,$94) with color by black/red presence
+; Colour for section (wCellX, wCellY): 1 black only, 2 red only, 3 nobody, 4 both.
 DrawHouseYardCell:  lda     #$00
         xba
         lda     z:UIDP(wCellY)
@@ -658,7 +677,7 @@ DrawHouseYardCell:  lda     #$00
         lda     #$01
         bra     DrawHouseYardCell_Fill
 @contested:  lda     #$04
-; draw cell rhombus using bitmask color A (dithered if contested)
+; Fill the section's rhombus (11 spans) in colour A; colour 4 alternates 1 and 2 by line (dither).
 DrawHouseYardCell_Fill:  jsl     SetBitmaskBytes
         jsl     f:HouseCellToScreen
         inx
@@ -686,7 +705,7 @@ DrawHouseYardCell_Fill:  jsl     SetBitmaskBytes
         rts
 
 ; ----------------------------------------------------------------------------
-; cell ($93,$94) -> isometric pixel X,Y in X/Y (long)
+; In: wCellX/Y = section. Output: X = $54 + 24*cx - 12*cy, Y = $6F + 12*cy (top corner, pixels).
 HouseCellToScreen:  lda     #$00
         xba
         lda     z:UIDP(wCellY)
@@ -713,7 +732,7 @@ HouseCellToScreen:  lda     #$00
         adc     z:UIDP(wScratch65)
         tay
         rtl
-; pixel ($93,$94) -> yard cell coords in $93/$94
+; Inverse of HouseCellToScreen: wCellX/Y (pixels in) -> section, by Div16.
 HouseScreenToCell:  lda     z:UIDP(wCellX)
         sec
         sbc     #$54
@@ -743,7 +762,9 @@ HouseScreenToCell:  lda     z:UIDP(wCellX)
         rts
 
 ; ----------------------------------------------------------------------------
-; load house tilemap or clear map per view $4C, set TM, queue BG upload
+; By wHouseViewMode: 0 = decompress the house tilemap into wCloseUpBgMap ($800 bytes), TM=$17
+; (BG1-3 + OBJ); 1 = empty map, TM=$17; 2 = empty map, TM=$15 (BG1, BG3, OBJ: no BG2).
+; Queues VRAM job $1E and restarts the popup (wHousePopupStep=0).
 LoadHouseBgMap:  lda     a:ABS16(wHouseViewMode)
         bne     @notHouseView
         lda     #^TilemapsHouseTilemap
@@ -771,15 +792,16 @@ LoadHouseBgMap:  lda     a:ABS16(wHouseViewMode)
 @clearMap:  jsr     ClearCloseUpBgMap
 @queueUpload:  lda     #$1E
         sta     z:UIDP(wNmiVramJob)
-        stz     a:ABS16(wHouseState52)
+        stz     a:ABS16(wHousePopupStep)
         rts
 
 ; ----------------------------------------------------------------------------
-; run next step of the house info popup state machine ($52)
+; Run step wHousePopupStep of the info popup (HousePopupJumpTable) and advance it.
+; Output: carry set after the frame step (which also stops the sim task).
 House_UpdatePopup:  lda     a:ABS16(wMenuPalette)
         sta     z:UIDP(wTextAttr)
-        lda     a:ABS16(wHouseState52)
-        inc     a:ABS16(wHouseState52)
+        lda     a:ABS16(wHousePopupStep)
+        inc     a:ABS16(wHousePopupStep)
         xba
         lda     #$00
         xba
@@ -791,7 +813,7 @@ HousePopupJumpTable:  .addr   HousePopup_DrawFrame
         .addr   HousePopup_DrawBlackArea
         .addr   HousePopup_DrawRedArea
 ; ----------------------------------------------------------------------------
-; queue house popup frame and labels (House, B Area, R Area)
+; Step 0: queue the popup box (House / B Area / R Area) and the frame around the ticker.
 HousePopup_DrawFrame:  stz     a:ABS16(wTaskActive+4)
         ldx     #$0014
         ldy     #.loword(TextPopup_FrameTop)
@@ -836,7 +858,7 @@ HousePopup_DrawFrame:  stz     a:ABS16(wTaskActive+4)
         rts
 
 ; ----------------------------------------------------------------------------
-; print wBlackArea in the popup
+; Step 1: print wBlackArea (sections held by black) in the popup.
 HousePopup_DrawBlackArea:  lda     #$02
         xba
         lda     #$1D
@@ -847,7 +869,7 @@ HousePopup_DrawBlackArea:  lda     #$02
         rts
 
 ; ----------------------------------------------------------------------------
-; print wRedArea in the popup and restart popup cycle
+; Step 2: print wRedArea and go back to step 1, so both numbers refresh on alternate frames.
 HousePopup_DrawRedArea:  lda     #$03
         xba
         lda     #$1D
@@ -855,12 +877,12 @@ HousePopup_DrawRedArea:  lda     #$03
         lda     a:ABS16(wRedArea)
         jsr     QueueDecimalByte
         lda     #$01
-        sta     a:ABS16(wHouseState52)
+        sta     a:ABS16(wHousePopupStep)
         clc
         rts
 
 ; ----------------------------------------------------------------------------
-; draw overview title frame then the overview kind label
+; Overview: draw the title box, then DrawOverviewKindLabel.
 DrawOverviewTitlePopup:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$0101
@@ -871,7 +893,8 @@ DrawOverviewTitlePopup:  lda     #$2C
         rts
 
 ; ----------------------------------------------------------------------------
-; draw label for current overview/scent view kind
+; Overview: label box for the layer shown: the scent view's label on the surface, "Nest overview"
+; otherwise (OverviewKindLabels).
 DrawOverviewKindLabel:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         stz     a:ABS16(wTextBoxBorders)
@@ -900,7 +923,8 @@ OverviewKindLabels:
         textptr TextPopup_BlackAntsTrailScent
         textptr TextPopup_RedAntsTrailScent
         textptr TextPopup_NestOverview
-; draw B Ants/R Ants panel and all population counts, or TRAIL label
+; Overview population panel: B Ants / R Ants and all 4 stats of both colonies, one per frame. On the
+; surface with a scent view, the trail legend box instead.
 DrawOverviewPopulationPanel:  lda     a:ABS16(wOverviewKind)
         bne     @drawPanel
         lda     a:ABS16(wScentView)
@@ -929,7 +953,8 @@ DrawOverviewPopulationPanel:  lda     a:ABS16(wOverviewKind)
         rts
 
 ; ----------------------------------------------------------------------------
-; redraw one population stat chosen by frame counter
+; Per frame: redraw one population stat (stat = frame&3, colony = frame>>2 &1), unless the scent
+; legend is up.
 UpdateOverviewPopulationStat:  lda     a:ABS16(wOverviewKind)
         bne     @pickStat
         lda     a:ABS16(wScentView)
@@ -947,7 +972,8 @@ UpdateOverviewPopulationStat:  lda     a:ABS16(wOverviewKind)
         lsr     a
         and     #$01
         sta     z:UIDP(wScratch6D)
-; draw count and bar for stat $6C of colony $6D
+; In: wLoopCounter = stat (0 eggs, 1 workers, 2 soldiers, 3 males+females), wScratch6D = colony
+; (0 black, 1 red). Print the count (3 digits) at row $16+stat and a bar of count/2, up to 63.
 DrawOverviewPopulationStat:  lda     #$00
         xba
         lda     z:UIDP(wScratch6D)
@@ -960,6 +986,7 @@ DrawOverviewPopulationStat:  lda     #$00
         asl     a
         tax
         lda     z:UIDP(wLoopCounter)
+        ; stat 3 sums the males and females words (+6/+8)
         cmp     #$03
         rep     #$20
         .a16

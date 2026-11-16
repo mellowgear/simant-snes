@@ -108,16 +108,16 @@ YA_LeaveNest:
         bra     @have_step
 @step_one:  lda     #$0001
 @have_step:  sta     a:ABS16(wYALeaveNestStep)
-        lda     $74
+        lda     z:SIMDP(wToolKind)
         cmp     #$0001
         bne     @target_not_surface
         lda     z:SIMDP(wYellowX)
         sta     a:ABS16(wDirFromX)
         lda     z:SIMDP(wYellowY)
         sta     a:ABS16(wDirFromY)
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         sta     a:ABS16(wDirToX)
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         sta     a:ABS16(wDirToY)
         jsl     ::Bank02::DirToTarget
         sta     a:ABS16(wYALeaveNestBaseDir)
@@ -127,7 +127,7 @@ YA_LeaveNest:
         dec     a:ABS16(wYALeaveNestBaseDir)
         bra     @try_dirs
 @target_not_surface:  lda     z:SIMDP(wYellowLayer)
-        cmp     $74
+        cmp     z:SIMDP(wToolKind)
         bne     @target_other_nest
         lda     z:SIMDP(wYellowX)
         cmp     #$0040
@@ -143,11 +143,11 @@ YA_LeaveNest:
         sta     a:ABS16(wNavDirToTargetArgFromX)
         lda     z:SIMDP(wYellowY)
         sta     a:ABS16(wNavDirToTargetArgFromY)
-        lda     $74
+        lda     z:SIMDP(wToolKind)
         sta     a:ABS16(wNavDirToTargetArgToLayer)
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         sta     a:ABS16(wNavDirToTargetArgToX)
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         sta     a:ABS16(wNavDirToTargetArgToY)
         jsl     Nav_DirToTarget
         sta     a:ABS16(wYALeaveNestBaseDir)
@@ -257,7 +257,7 @@ Nav_StepCloser:
 ; ----------------------------------------------------------------------------
 @search:  lda     #$FFFE
         sta     a:ABS16(wNestStepTowardFallback)
-        lda     $68
+        lda     z:SIMDP(wYACmdMode)
         cmp     #$0002
         bne     @flag_zero
         lda     #$0001
@@ -288,11 +288,11 @@ Nav_StepCloser:
         sta     a:ABS16(wNavCanEnterArgX)
         lda     a:ABS16(wNestStepTowardNextY)
         sta     a:ABS16(wNavCanEnterArgY)
-        lda     $74
+        lda     z:SIMDP(wToolKind)
         sta     a:ABS16(wNavCanEnterArgTargetLayer)
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         sta     a:ABS16(wNavCanEnterArgTargetX)
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         sta     a:ABS16(wNavCanEnterArgTargetY)
         lda     a:ABS16(wNavStepCloserTempIsRed)
         sta     a:ABS16(wNavCanEnterArgCanDig)
@@ -369,7 +369,7 @@ Nav_WallFollowStep:
 ; ----------------------------------------------------------------------------
 @begin:  lda     #$FFFE
         sta     a:ABS16(wNavWallFollowStepResult)
-        lda     $68
+        lda     z:SIMDP(wYACmdMode)
         cmp     #$0002
         bne     @no_red
         lda     #$0001
@@ -402,11 +402,11 @@ Nav_WallFollowStep:
         sta     a:ABS16(wNavCanEnterArgX)
         lda     a:ABS16(wNavWallFollowStepTempY)
         sta     a:ABS16(wNavCanEnterArgY)
-        lda     $74
+        lda     z:SIMDP(wToolKind)
         sta     a:ABS16(wNavCanEnterArgTargetLayer)
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         sta     a:ABS16(wNavCanEnterArgTargetX)
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         sta     a:ABS16(wNavCanEnterArgTargetY)
         lda     a:ABS16(wNavWallFollowStepTempIsRed)
         sta     a:ABS16(wNavCanEnterArgCanDig)
@@ -959,21 +959,21 @@ Nav_DirToTarget:
         rtl
 ; Sets wYellowLayer, wYellowX, wYellowY.
 YA_SetPos:
-        sta     $74
+        sta     z:SIMDP(wToolKind)
         sta     z:SIMDP(wYellowLayer)
-        stx     $70
+        stx     z:SIMDP(wToolTargetX)
         stx     $6C
         stx     z:SIMDP(wYellowX)
-        sty     $72
+        sty     z:SIMDP(wToolTargetY)
         sty     $6E
         sty     z:SIMDP(wYellowY)
         lda     #$0000
-        sta     $68
-        sta     $6A
-        stz     $C1
+        sta     z:SIMDP(wYACmdMode)
+        sta     z:SIMDP(wClickCommand)
+        stz     z:SIMDP(wToolPending)
         stz     $76
         stz     $78
-        stz     $7A
+        stz     z:SIMDP(wYAStepCount)
         lda     #$FFFE
         sta     $7C
         rtl
@@ -1027,7 +1027,7 @@ YA_EnterNewNest:
 @after_place:  lda     a:ABS16(wYAEnterNestArgLayEggs)
         bne     @lay_check
         lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
 @lay_check:  lda     a:ABS16(wYAEnterNestArgLayEggs)
         beq     @set_pos
         lda     #$0009

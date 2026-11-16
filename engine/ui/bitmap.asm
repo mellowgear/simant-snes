@@ -1,5 +1,12 @@
-; Bitmap drawing library: buffer $7E:2000 in mode $98 (2bpp/4bpp/8bpp/linear): pixel address, plot, pen steps, lines.
-; $E5-$EC = $FF for each set bit of A
+; Bitmap drawing library on the buffer at $7E:2000, laid out as SNES tiles by wBitmapMode:
+;   0 2bpp, 1 4bpp, 2 8bpp: 32 tiles per 8-px row ($200/$400/$800 bytes), 16/32/64 bytes a tile.
+;   3 linear: Mode 7 characters, one pixel per odd byte (VRAM word high byte), $80 bytes a tile.
+; Pen = wPenAddr (byte of the pixel's row in plane 0/1), wPenMask (word: 0 bit at the pixel's column),
+; wPenRowBit (pixel row in the tile, as a bit). Pixels are merged as old ^ ((old ^ planes) & mask).
+; DrawLine/FillRect/DrawHLine have no linear (mode 3) version.
+
+; Set the pen colour: wPenColor = A, and wPenPlanes+0..7 = $FF for each set bit of A (plane fill bytes).
+; SetBitmaskBytes_SkipStore keeps wPenColor.
 SetBitmaskBytes:  sta     z:UIDP(wPenColor)
 SetBitmaskBytes_SkipStore:
         stz     z:UIDP(wPenPlanes)
@@ -35,7 +42,8 @@ SetBitmaskBytes_SkipStore:
         bcc     @Return
         dec     z:UIDP(wPenPlanes+7)
 @Return:  rtl
-; clear the bitmap buffer at $7E:2000 ($2000/$4000/$7000 words by mode $98)
+; Zero the bitmap buffer from $7E:2000 (DB = $7E): $2000/$4000/$7000 words for modes 0/1/2; mode 3
+; clears $4000 words. DB must be $7E.
 ClearBitmapBuffer:
         stx     z:UIDP(wBitmapSavedX)
         lda     #$00
@@ -44,6 +52,7 @@ ClearBitmapBuffer:
         asl     a
         tax
         jmp     (ClearBitmapBufferSizeTable,x)
+; indexed by wBitmapMode
 ClearBitmapBufferSizeTable:  .addr   ClearBitmapBuffer_2000Words
         .addr   ClearBitmapBuffer_4000Words
         .addr   ClearBitmapBuffer_7000Words
@@ -66,8 +75,8 @@ ClearBitmapBuffer_YWords:  ldx     #$2000
         sep     #$20
         .a8
         rtl
-; jump on mode $98
-; X,Y = pixel: $D3 = buffer address, $D5/$D6 = pixel mask, $D7 = row bit, for bitmap mode $98 (0 2bpp, 1 4bpp, 2 8bpp, 3 one byte per pixel)
+; Point the pen at pixel (X, Y) for wBitmapMode: sets wLineX/Y, wPenAddr and, for modes 0-2, wPenMask and
+; wPenRowBit. The _XY entries take X directly (no wBitmapSavedX).
 BitmapPixelAddr:
         stx     z:UIDP(wBitmapSavedX)
         lda     #$00
@@ -76,6 +85,7 @@ BitmapPixelAddr:
         asl     a
         tax
         jmp     (BitmapPixelAddrTable,x)
+; indexed by wBitmapMode
 BitmapPixelAddrTable:  .addr   BitmapPixelAddr_2bpp
         .addr   BitmapPixelAddr_4bpp
         .addr   BitmapPixelAddr_8bpp
@@ -157,6 +167,8 @@ BitmapPixelAddr_Common:  lda     z:UIDP(wLineY)
         lda     f:PixelBitTable,x
         sta     z:UIDP(wPenRowBit)
         rtl
+; PixelMaskTable (by x & 7): keeps every bit but the pixel's. PixelBitTable (by y & 7): the row bit.
+; Left/RightFillMaskTable (by x & 7): bits to keep in the first/last byte of a span (DrawHLine_*).
 PixelMaskTable:
         .byte   $7F, $BF, $DF, $EF, $F7, $FB, $FD, $FE
 PixelBitTable:
@@ -165,6 +177,7 @@ LeftFillMaskTable:
         .byte   $00, $80, $C0, $E0, $F0, $F8, $FC, $FE
 RightFillMaskTable:
         .byte   $7F, $3F, $1F, $0F, $07, $03, $01, $00
+; Mode 7 char data: $2000 + (y>>3)*$800 + (x>>3)*$80 + (y&7)*$10 + (x&7)*2 + 1.
 BitmapPixelAddr_Linear:  ldx     z:UIDP(wBitmapSavedX)
 BitmapPixelAddr_LinearXY:  stx     z:UIDP(wLineX)
         sty     z:UIDP(wLineY)
@@ -198,7 +211,8 @@ BitmapPixelAddr_LinearXY:  stx     z:UIDP(wLineX)
         adc     #$20
         sta     z:UIDP(wPenAddr+1)
         rtl
-; X,Y: set the pixel to colour $E5-$EC (planes from SetBitmaskBytes), by mode $98
+; Plot pixel (X, Y) in the pen colour (wPenPlanes; mode 3 writes wPenColor). Moves the pen there.
+; _XY: X given directly; _AtPen/_Merge: plot at the current pen (Merge expects 16-bit A already).
 PlotPixel:  stx     z:UIDP(wBitmapSavedX)
         lda     #$00
         xba
@@ -206,6 +220,7 @@ PlotPixel:  stx     z:UIDP(wBitmapSavedX)
         asl     a
         tax
         jmp     (PlotPixelTable,x)
+; indexed by wBitmapMode
 PlotPixelTable:  .addr   PlotPixel_2bpp
         .addr   PlotPixel_4bpp
         .addr   PlotPixel_8bpp
@@ -277,7 +292,8 @@ PlotPixel_Linear:  ldx     z:UIDP(wBitmapSavedX)
         lda     z:UIDP(wPenColor)
         sta     a:$00,x ; offset from the pixel address in X
         rtl
-; move the pixel pen ($D3/$D5) one pixel right
+; Pen steps: move the pen one pixel right/left/down/up within the tile layout of each mode
+; (crossing into the next tile column, or the next 8-px tile row, as needed). No bounds checks.
 PenRight_2bpp:  sec
         ror     z:UIDP(wPenMask)
         ror     z:UIDP(wPenMask+1)
@@ -452,7 +468,8 @@ PenUp_8bpp:  asl     z:UIDP(wPenRowBit)
 @Skip:  dec     z:UIDP(wPenAddr)
         dec     z:UIDP(wPenAddr)
         rtl
-; Bresenham line from ($D8,$DA) to X,Y; leaves the pen at the end
+; Bresenham line from the pen (wLineX, wLineY; set by BitmapPixelAddr) to (X, Y) in the pen colour; the
+; start pixel itself is not plotted. Out: wLineX/Y = end point. Modes 0-2 only (no mode 3 entry).
 DrawLine:
         stx     z:UIDP(wBitmapSavedX)
         lda     #$00
@@ -461,6 +478,7 @@ DrawLine:
         asl     a
         tax
         jmp     (DrawLineTable,x)
+; indexed by wBitmapMode (no mode 3 entry: mode 3 would jump into DrawLine_2bpp's code bytes)
 DrawLineTable:  .addr   DrawLine_2bpp
         .addr   DrawLine_4bpp
         .addr   DrawLine_8bpp
@@ -490,7 +508,7 @@ DrawLine_2bpp:  ldx     z:UIDP(wBitmapSavedX)
         inc     a
 @Skip2:  sta     z:UIDP(wLineDY)
         cmp     z:UIDP(wLineDX)
-        bcc     @Skip7
+        bcc     @Skip7          ; mostly vertical: step y each pixel, x on error underflow
         lda     z:UIDP(wLineDY)
         lsr     a
         sta     z:UIDP(wLineError)
@@ -717,7 +735,8 @@ DrawLine_8bpp:  ldx     z:UIDP(wBitmapSavedX)
         lda     z:UIDP(wLineEndY)
         sta     z:UIDP(wLineY)
         rtl
-; A = x0, X = x1, Y = row
+; Horizontal span from x = A to x = X (either order, inclusive) on row Y in the pen colour; whole middle
+; bytes are stored directly. Moves the pen. Same for _4bpp and _8bpp.
 DrawHLine_2bpp:  sta     z:UIDP(wLineStepX)
         stx     z:UIDP(wLineDX)
         cmp     z:UIDP(wLineDX)
@@ -958,6 +977,9 @@ DrawHLine_8bpp:  .a8
         jmp     PlotPixel_8bppMerge
 
 ; ----------------------------------------------------------------------------
+; Unreferenced code ($04:97BD-$04:98E7), kept as bytes: vertical line per mode (A = y0, Y = y1, X = x)
+; at $97BD/$97EB/$9819, a mode dispatcher at $9847, and a rectangle outline per mode at $9859/$988A/
+; $98BB (two DrawHLine_* and two of the vertical lines, from wLineX/Y to X/Y).
         .byte   $85
         .byte   $F3
         .byte   $84
@@ -1258,20 +1280,22 @@ DrawHLine_8bpp:  .a8
         .byte   $19
         .byte   $98
         .a8
-; by mode $98
-DrawVLine:
+; Fill the rectangle from the pen (wLineX, wLineY; set by BitmapPixelAddr) to (X, Y), rows inclusive,
+; with DrawHLine_* in the pen colour. Y must be >= wLineY (the row loop only counts up). Modes 0-2 only.
+FillRect:
         stx     z:UIDP(wBitmapSavedX)
         lda     #$00
         xba
         lda     z:UIDP(wBitmapMode)
         asl     a
         tax
-        jmp     (DrawVLineTable,x)
-DrawVLineTable:  .addr   DrawVLine_Mode0
-        .addr   DrawVLine_Mode1
-        .addr   DrawVLine_Mode2
+        jmp     (FillRectTable,x)
+; indexed by wBitmapMode (modes 0-2)
+FillRectTable:  .addr   FillRect_2bpp
+        .addr   FillRect_4bpp
+        .addr   FillRect_8bpp
 ; ----------------------------------------------------------------------------
-DrawVLine_Mode0:  ldx     z:UIDP(wBitmapSavedX)
+FillRect_2bpp:  ldx     z:UIDP(wBitmapSavedX)
         stx     z:UIDP(wLineEndX)
         sty     z:UIDP(wLineEndY)
         stz     z:UIDP(wLineY+1)
@@ -1291,7 +1315,7 @@ DrawVLine_Mode0:  ldx     z:UIDP(wBitmapSavedX)
         cpy     z:UIDP(wLineEndY)
         bne     @Loop
         rtl
-DrawVLine_Mode1:  ldx     z:UIDP(wBitmapSavedX)
+FillRect_4bpp:  ldx     z:UIDP(wBitmapSavedX)
         stx     z:UIDP(wLineEndX)
         sty     z:UIDP(wLineEndY)
         stz     z:UIDP(wLineY+1)
@@ -1311,7 +1335,7 @@ DrawVLine_Mode1:  ldx     z:UIDP(wBitmapSavedX)
         cpy     z:UIDP(wLineEndY)
         bne     @Loop
         rtl
-DrawVLine_Mode2:  ldx     z:UIDP(wBitmapSavedX)
+FillRect_8bpp:  ldx     z:UIDP(wBitmapSavedX)
         stx     z:UIDP(wLineEndX)
         sty     z:UIDP(wLineEndY)
         stz     z:UIDP(wLineY+1)

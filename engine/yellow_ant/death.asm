@@ -38,7 +38,7 @@ YA_Die: sta     a:ABS16(wYADeathCause)
         ora     z:SIMDP(wYellowKind)
         sta     z:SIMDP(wYellowKind)
 @carry_done:  lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
 @fight_cloud_check:  lda     a:ABS16(wYADeathCause)
         cmp     #$0007
         bcc     @dispatch
@@ -493,5 +493,5 @@ YA_Die_Finish:  lda     a:ABS16(wYADeathCause)
         lda     #$0064
         jsl     YA_SetEnergy
         lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         rtl

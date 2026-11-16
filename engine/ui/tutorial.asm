@@ -1,6 +1,12 @@
 ; Tutorial script ($04:8000-$8656): per-tick step checks and step messages, run from the sim thread (D=$0200, DBR=$7F).
 ; ----------------------------------------------------------------------------
-; Tutorial step checks, once per sim tick (jsl from $02:ABEA and from bank $03).
+; Hint tickers, once per sim tick (jsl from $02:ABEA and from bank $03). Posts at most one message:
+;   $66 the mower's next section (MowerDirDX/DY) is the one on screen (Full Game, wGameMode 2)
+;   $64 raid alert (while wRaidAlertTicks counts down)   $61 yellow ant low on energy (< 25)
+;   $65 black colony energy < 13   $68 yellow is a winged female, no nest yet, black ants have dug
+;   $67/$63 fewer dug cells than black ants (no nest and nothing dug yet: $67)
+;   $62 food < half the black population
+; Every 4th tick with low energy it first raises yellow status event 8 and waits for the UI to take it.
 TutorialSimTick:
         .a16
         .i16
@@ -58,7 +64,7 @@ TutorialSimTick:
 @Skip5:  lda     a:ABS16(wYellowFoundedNest)
         bne     @Skip6
         lda     z:SIMDP(wYellowKind)
-        cmp     #$0040
+        cmp     #YA_KIND_FEMALE
         bne     @Skip6
         lda     a:ABS16(wBlackDugCells)
         beq     @Skip6
@@ -86,7 +92,9 @@ TutorialSimTick:
         lda     #$0062
         jsl     ::Bank02::PostMessage
 @Return:  rtl
-; Tutorial timers (jsl from $02:ABE6).
+; Tutorial driver (jsl from $02:ABE6), every sim tick. Every 4th tick: post the current step's message
+; once (TutorialPostStepMessage), then poll its TutorialCheckStep; when it passes go to the next step.
+; If the check still fails 20+ polls later and wTutorialTimer is 0, the message is posted again.
 TutorialTimerTick:
         lda     a:ABS16(wTutorialTimer)
         beq     @Skip
@@ -118,6 +126,8 @@ TutorialTimerTick:
         bne     @Return
         stz     a:ABS16(wTutorialStepShown)
 @Return:  rtl
+; A = step: post tutorial text $80+step (step $33 picks $B3/$B4 by wTutorialMark, $34 posts $B5);
+; some steps also set up their check (wTutorialDigTarget, wTutorialMark, wTutorialTimer) or act.
 TutorialPostStepMessage:  asl     a
         tax
         jmp     (TutorialStepMsgTable,x)
@@ -127,19 +137,21 @@ TutorialStepMsg_00:  lda     #$0080
 TutorialStepMsg_01:  lda     #$0081
         jsl     ::Bank02::PostMessage
         rtl
+; dig 2 cells
 TutorialStepMsg_02:  lda     #$0082
         jsl     ::Bank02::PostMessage
         lda     a:ABS16(wBlackDugCells)
         inc     a
         inc     a
-        sta     a:ABS16(wFullGameResetE73A)
+        sta     a:ABS16(wTutorialDigTarget)
         rtl
+; dig 10 more
 TutorialStepMsg_03:  lda     #$0083
         jsl     ::Bank02::PostMessage
         lda     a:ABS16(wBlackDugCells)
         clc
         adc     #$000A
-        sta     a:ABS16(wFullGameResetE73A)
+        sta     a:ABS16(wTutorialDigTarget)
         rtl
 TutorialStepMsg_04:  lda     #$0084
         jsl     ::Bank02::PostMessage
@@ -147,12 +159,13 @@ TutorialStepMsg_04:  lda     #$0084
 TutorialStepMsg_05:  lda     #$0085
         jsl     ::Bank02::PostMessage
         rtl
+; remember where the yellow ant is; wait 40 ticks
 TutorialStepMsg_06:  lda     #$0086
         jsl     ::Bank02::PostMessage
         lda     z:SIMDP(wYellowX)
         clc
         adc     z:SIMDP(wYellowY)
-        sta     $EE48
+        sta     a:ABS16(wTutorialMark)
         lda     #$0028
         sta     a:ABS16(wTutorialTimer)
         rtl
@@ -174,6 +187,7 @@ TutorialStepMsg_0B:  lda     #$008B
 TutorialStepMsg_0C:  lda     #$008C
         jsl     ::Bank02::PostMessage
         rtl
+; drain the yellow ant to 8 energy so it has to eat
 TutorialStepMsg_0D:  lda     #$008D
         jsl     ::Bank02::PostMessage
         lda     #$0008
@@ -203,7 +217,8 @@ TutorialStepMsg_14:  lda     #$0094
 TutorialStepMsg_15:  lda     #$0095
         jsl     ::Bank02::PostMessage
         rtl
-TutorialStepMsg_16:  jsl     ::Bank03::Sim_ScatterFood
+; A = $2C here (the doubled step left by the dispatch): Sim_ScatterAnts drops 44 surface ants
+TutorialStepMsg_16:  jsl     ::Bank03::Sim_ScatterAnts
         lda     #$0096
         jsl     ::Bank02::PostMessage
         rtl
@@ -221,7 +236,7 @@ TutorialStepMsg_1A:  lda     #$009A
         lda     z:SIMDP(wYellowX)
         clc
         adc     z:SIMDP(wYellowY)
-        sta     $EE48
+        sta     a:ABS16(wTutorialMark)
         lda     #$0010
         sta     a:ABS16(wTutorialTimer)
         rtl
@@ -255,19 +270,21 @@ TutorialStepMsg_23:  lda     #$00A3
 TutorialStepMsg_24:  lda     #$00A4
         jsl     ::Bank02::PostMessage
         rtl
+; snapshot the behaviour ratios; no later check reads it (step $24 compared against the stale
+; step-$1A yellow-position mark instead, so it passes at once unless the sums happen to match)
 TutorialStepMsg_25:  lda     #$00A5
         jsl     ::Bank02::PostMessage
-        lda     z:SIMDP(wDiggerRatio)
+        lda     z:SIMDP(wForagerRatio)
         clc
-        adc     z:SIMDP(wForagerRatio)
-        sta     $EE48
+        adc     z:SIMDP(wDiggerRatio)
+        sta     a:ABS16(wTutorialMark)
         rtl
 TutorialStepMsg_26:  lda     #$00A6
         jsl     ::Bank02::PostMessage
         rtl
 TutorialStepMsg_27:  lda     #$00A7
         jsl     ::Bank02::PostMessage
-        stz     $EE48
+        stz     a:ABS16(wTutorialMark)
         rtl
 TutorialStepMsg_28:  lda     #$00A8
         jsl     ::Bank02::PostMessage
@@ -296,7 +313,7 @@ TutorialStepMsg_2F:  lda     #$00AF
 TutorialStepMsg_30:  lda     #$00B0
         jsl     ::Bank02::PostMessage
         lda     #$0050
-        jsl     ::Bank03::Sim_ScatterFood
+        jsl     ::Bank03::Sim_ScatterAnts
         rtl
 TutorialStepMsg_31:  lda     #$00B1
         jsl     ::Bank02::PostMessage
@@ -304,7 +321,7 @@ TutorialStepMsg_31:  lda     #$00B1
 TutorialStepMsg_32:  lda     #$00B2
         jsl     ::Bank02::PostMessage
         rtl
-TutorialStepMsg_33:  lda     $EE48
+TutorialStepMsg_33:  lda     a:ABS16(wTutorialMark)
         bne     @Skip
         lda     #$00B3
         bra     @Skip2
@@ -314,7 +331,7 @@ TutorialStepMsg_33:  lda     $EE48
 TutorialStepMsg_34:  lda     #$00B5
         jsl     ::Bank02::PostMessage
         rtl
-; one handler per tutorial step: post tutorial message $80+step (some also act)
+; one handler per tutorial step ($00-$34)
 TutorialStepMsgTable:  .addr   TutorialStepMsg_00
         .addr   TutorialStepMsg_01
         .addr   TutorialStepMsg_02
@@ -369,13 +386,15 @@ TutorialStepMsgTable:  .addr   TutorialStepMsg_00
         .addr   TutorialStepMsg_33
         .addr   TutorialStepMsg_34
 ; ----------------------------------------------------------------------------
-; A = step; returns A != 0 when its condition holds
+; A = step; out A = 1 when the step is done. Main modes tested: $1C map view, $1E close-up, $25/$27
+; control panel (caste/behaviour (?)), $29 house. Steps 0, 1, $22, $23, $27, $2F, $33 pass at once.
 TutorialCheckStep:  asl     a
         tax
         jmp     (TutorialCheckTable,x)
 TutorialCheck_00:  lda     #$0001
         rtl
-TutorialCheck_02:  lda     a:ABS16(wFullGameResetE73A)
+; dug past wTutorialDigTarget and no tool action pending
+TutorialCheck_02:  lda     a:ABS16(wTutorialDigTarget)
         cmp     a:ABS16(wBlackDugCells)
         bcs     @Skip
         lda     z:SIMDP(wToolPending)
@@ -384,6 +403,7 @@ TutorialCheck_02:  lda     a:ABS16(wFullGameResetE73A)
         rtl
 @Skip:  lda     #$0000
         rtl
+; yellow ant on the surface
 TutorialCheck_04:  lda     z:SIMDP(wYellowLayer)
         cmp     #$0001
         bne     TutorialCheck_05_False
@@ -391,10 +411,11 @@ TutorialCheck_05:  lda     #$0001
         rtl
 TutorialCheck_05_False:  lda     #$0000
         rtl
+; yellow ant moved, $7E:0276 clear (?), timer run out
 TutorialCheck_06:  lda     z:SIMDP(wYellowX)
         clc
         adc     z:SIMDP(wYellowY)
-        cmp     $EE48
+        cmp     a:ABS16(wTutorialMark)
         beq     TutorialCheck_0B_False
         lda     $76 ; $7E0276 (sim DP), no other reader found: left raw
         bne     TutorialCheck_0B_False
@@ -416,6 +437,7 @@ TutorialCheck_0B:  lda     f:LOWRAM(wMainMode)
         rtl
 TutorialCheck_0B_False:  lda     #$0000
         rtl
+; yellow ant on the surface standing on terrain > $47 (?)
 TutorialCheck_0C:  lda     z:SIMDP(wYellowLayer)
         cmp     #$0001
         bne     @Skip
@@ -435,6 +457,7 @@ TutorialCheck_0C:  lda     z:SIMDP(wYellowLayer)
         rtl
 @Skip:  lda     #$0000
         rtl
+; yellow energy > 90
 TutorialCheck_0D:  lda     a:ABS16(wYellowEnergy)
         cmp     #$005A
         beq     TutorialCheck_0E_False
@@ -443,12 +466,13 @@ TutorialCheck_0E:  lda     #$0001
         rtl
 TutorialCheck_0E_False:  lda     #$0000
         rtl
+; carrying food or a pebble
 TutorialCheck_0F:  lda     z:SIMDP(wYellowKind)
-        cmp     #$0018
+        cmp     #YA_KIND_WORKER_FOOD
         beq     TutorialCheck_10
-        cmp     #$0038
+        cmp     #YA_KIND_SOLDIER_FOOD
         beq     TutorialCheck_10
-        cmp     #$0028
+        cmp     #YA_KIND_WORKER_PEBBLE
         bne     TutorialCheck_10_False
 TutorialCheck_10:  lda     #$0001
         rtl
@@ -461,6 +485,7 @@ TutorialCheck_12:  lda     z:SIMDP(wYellowLayer)
         rtl
 @Skip:  lda     #$0000
         rtl
+; hands empty again (worker, soldier or $20)
 TutorialCheck_13:  lda     z:SIMDP(wYellowKind)
         cmp     #$0010
         beq     @Skip
@@ -501,6 +526,7 @@ TutorialCheck_17:  lda     #$0001
         rtl
 TutorialCheck_17_False:  lda     #$0000
         rtl
+; recruited 2+ ants
 TutorialCheck_18:  lda     a:ABS16(wBlackRecruitTally)
         cmp     #$0001
         beq     TutorialCheck_19_False
@@ -512,7 +538,7 @@ TutorialCheck_19_False:  lda     #$0000
 TutorialCheck_1A:  lda     z:SIMDP(wYellowX)
         clc
         adc     z:SIMDP(wYellowY)
-        cmp     $EE48
+        cmp     a:ABS16(wTutorialMark)
         beq     @Skip
         lda     $76 ; $7E0276 (sim DP), no other reader found: left raw
         bne     @Skip
@@ -554,6 +580,7 @@ TutorialCheck_22:  lda     #$0001
         rtl
 TutorialCheck_22_False:  lda     #$0000
         rtl
+; Unreachable: the mode-$25 test meant for step $23 lost its lda, so step $23 always passes.
         and     #$00FF
         cmp     #$0025
         bne     TutorialCheck_23_False
@@ -561,13 +588,14 @@ TutorialCheck_23:  lda     #$0001
         rtl
 TutorialCheck_23_False:  lda     #$0000
         rtl
+; black ants on manual behaviour and the ratios changed
 TutorialCheck_24:  lda     z:SIMDP(wBlackUseBehaviorTable)
         and     #$00FF
         bne     TutorialCheck_25_False
-        lda     z:SIMDP(wDiggerRatio)
+        lda     z:SIMDP(wForagerRatio)
         clc
-        adc     z:SIMDP(wForagerRatio)
-        cmp     $EE48
+        adc     z:SIMDP(wDiggerRatio)
+        cmp     a:ABS16(wTutorialMark)
         beq     TutorialCheck_25_False
 TutorialCheck_25:  lda     #$0001
         rtl
@@ -607,6 +635,7 @@ TutorialCheck_2F:  lda     #$0001
         rtl
         lda     #$0000
         rtl
+; recruited 41+ ants
 TutorialCheck_30:  lda     a:ABS16(wBlackRecruitTally)
         cmp     #$0028
         beq     TutorialCheck_31_False
@@ -615,22 +644,24 @@ TutorialCheck_31:  lda     #$0001
         rtl
 TutorialCheck_31_False:  lda     #$0000
         rtl
+; yellow ant reached a nest: red sets wTutorialMark 0, black 1 (picks the step $33 text)
 TutorialCheck_32:  lda     z:SIMDP(wYellowLayer)
         cmp     #$0003
         bne     @Skip
-        stz     $EE48
+        stz     a:ABS16(wTutorialMark)
         lda     #$0001
         rtl
 @Skip:  cmp     #$0002
         bne     @Skip2
         lda     #$0001
-        sta     $EE48
+        sta     a:ABS16(wTutorialMark)
         lda     #$0001
         rtl
 @Skip2:  lda     #$0000
         rtl
 TutorialCheck_33:  lda     #$0001
         rtl
+; last step: set END_F_TUTORIAL_DONE and park the sim thread (wSimTaskState 2) forever
 TutorialCheck_34:  lda     z:SIMDP(wEndFlags)
         ora     #END_F_TUTORIAL_DONE
         sta     z:SIMDP(wEndFlags)
@@ -639,7 +670,7 @@ TutorialCheck_34:  lda     z:SIMDP(wEndFlags)
         bra     @Loop
         lda     #$0000
         rtl
-; one condition per tutorial step: A=1 when the step is done
+; one check per tutorial step ($00-$34)
 TutorialCheckTable:  .addr   TutorialCheck_00
         .addr   TutorialCheck_00
         .addr   TutorialCheck_02

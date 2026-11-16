@@ -109,7 +109,9 @@ GM_ScenarioSelect_Init:  lda     a:ABS16(wGameMode)
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $18: scenario select loop (cursor over the 8 scenario icons, ScenarioCursorDpadDelta)
+; mode $18: scenario select loop. Icons are 4 columns x 2 rows (even = top), so left/right
+; is -/+2 and up/down -/+1; the cursor can't pass wScenarioReached. The clock is saved and
+; restored around the screen. Out: mode $19 (confirm) or $16 (cancel).
 GM_ScenarioSelect:  lda     z:UIDP(wClockHours)
         pha
         lda     z:UIDP(wClockMinutes)
@@ -134,30 +136,31 @@ ScenarioSelect_Loop:  jsr     WaitFrame
 @mouse:  stz     z:UIDP(wScratch65)
         lda     a:ABS16(wMouseDeltaX)
         bit     #$7F
-        beq     @noVertical
+        beq     @noXMove
         bit     #$80
-        beq     @down
+        beq     @xRight
         lda     z:UIDP(wScenario)
         sec
         sbc     #$02
-        bra     @moveVertical
-@down:  lda     z:UIDP(wScenario)
+        bra     @xMove
+@xRight:  lda     z:UIDP(wScenario)
         clc
         adc     #$02
-@moveVertical:  bra     ScenarioSelect_MoveCursor
-@noVertical:  lda     a:ABS16(wMouseDeltaY)
+@xMove:  bra     ScenarioSelect_MoveCursor
+@noXMove:  lda     a:ABS16(wMouseDeltaY)
         bit     #$7F
-        beq     @noHorizontal
+        beq     @noYMove
         bit     #$80
-        beq     @right
+        beq     @yDown
         lda     z:UIDP(wScenario)
         dec     a
-        bra     @moveHorizontal
-@right:  lda     z:UIDP(wScenario)
+        bra     @yMove
+@yDown:  lda     z:UIDP(wScenario)
         inc     a
-@moveHorizontal:  bra     ScenarioSelect_MoveCursor
-@noHorizontal:  bra     ScenarioSelect_CheckCancel
-; A = new scenario: clamp to $12, update $13, beep and redraw
+@yMove:  bra     ScenarioSelect_MoveCursor
+@noYMove:  bra     ScenarioSelect_CheckCancel
+; A = new scenario: ignored if above wScenarioReached (or wrapped negative); else select it,
+; beep and redraw the description.
 ScenarioSelect_MoveCursor:  cmp     z:UIDP(wScenarioReached)
         beq     @clamped
         bcc     @clamped
@@ -192,10 +195,11 @@ ScenarioSelect_CheckCancel:  lda     a:ABS16(wMouseConnected)
         rts
 
 ; ----------------------------------------------------------------------------
-; check A/left button to confirm scenario
+; Cheat: a click on a mouse in port 2 sets wScenarioReached = 7 (all unlocked).
+; Then A / left click confirms.
 ScenarioSelect_CheckConfirm:  lda     a:ABS16(wMouse2Connected)
         beq     @checkButton
-        lda     a:ABS16(wUnk007E)
+        lda     a:ABS16(wMouse2ButtonsPressed)
         beq     @checkButton
         lda     #$07
         sta     z:UIDP(wScenarioReached)
@@ -214,7 +218,7 @@ ScenarioSelect_CheckConfirm:  lda     a:ABS16(wMouse2Connected)
         jmp     ScenarioSelect_Loop
 
 ; ----------------------------------------------------------------------------
-; confirm sound, set up level $13, advance mode
+; Confirm sound, SetupScenarioLevel(wScenario), APU command $C8 (stop music (?)), mode $19.
 ScenarioSelect_Confirm:  lda     #$2E
         jsl     f:PlaySfx3
         lda     z:UIDP(wScenario)
@@ -234,7 +238,8 @@ ScenarioSelect_Confirm:  lda     #$2E
         rts
 
 ; ----------------------------------------------------------------------------
-; A = scenario: set map number, indoor flag, lives and level defaults
+; A = scenario 0-7: wMapNumber from LevelToMapTable (map 4 = the house: indoor), 3 lives,
+; section strengths 1/1, yellow nest founded.
 SetupScenarioLevel:  xba
         lda     #$00
         xba
@@ -266,7 +271,7 @@ LevelToMapTable:
         .byte   $00
         .byte   $03
         .byte   $02
-; clear bitmap and print description text for scenario $13
+; Clear the bitmap, print wScenario's description (by map number), queue NMI job $1A.
 DrawScenarioDescription:  jsl     PushDataBank7E
         jsl     ClearBitmapBuffer
         jsl     PopDataBank

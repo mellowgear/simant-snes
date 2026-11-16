@@ -1,4 +1,5 @@
-; Overview map drawing, cell index helpers, close-up tilemap and surface terrain build.
+; Colour of one overview cell. Nest overview: NestCellColour. Surface: by wScentView
+; (OverviewCellColourJumpTable). Output: A = colour index.
 OverviewCellColour:
         lda     a:ABS16(wOverviewKind)
         beq     @surfaceView
@@ -17,7 +18,8 @@ OverviewCellColourJumpTable:  .addr   SurfaceCellColour_Terrain
         .addr   SurfaceCellColour_BlackTrail
         .addr   SurfaceCellColour_RedTrail
 ; ----------------------------------------------------------------------------
-; surface cell colour: occupant colour or terrain colour (X=$B4)
+; Surface: occupant colour (SurfaceOccupantColours by occupancy>>3) or terrain colour
+; (OverviewTerrainColours). In: wOverviewCell128 = cell index.
 SurfaceCellColour_Terrain:  ldx     z:UIDP(wOverviewCell128)
         lda     wSurfaceOccupancy,x
         beq     @noOccupant
@@ -39,7 +41,8 @@ SurfaceCellColour_Terrain:  ldx     z:UIDP(wOverviewCell128)
         rts
 
 ; ----------------------------------------------------------------------------
-; nest overview cell colour; $BA>=$10 black nest else red nest (X=$B8)
+; Nest overview (wOverviewCellCount >= $10: black nest, else red). Black occupant colour 0, red
+; $0D ($0A for ids >= $F8 (?)), else terrain>>2 into Black/RedNestTerrainColours.
 NestCellColour:  ldx     z:UIDP(wOverviewCell64)
         lda     z:UIDP(wOverviewCellCount)
         cmp     #$10
@@ -96,7 +99,7 @@ NestCellColour:  ldx     z:UIDP(wOverviewCell64)
         rts
 
 ; ----------------------------------------------------------------------------
-; colour from wBlackNestScent intensity (X=$B6), $01 if none
+; Black nest scent: 8 + scent/32, or 1 where there is none. In: wOverviewCellScent.
 SurfaceCellColour_BlackNestScent:  ldx     z:UIDP(wOverviewCellScent)
         lda     wBlackNestScent,x
         beq     @noScent
@@ -114,7 +117,7 @@ SurfaceCellColour_BlackNestScent:  ldx     z:UIDP(wOverviewCellScent)
         rts
 
 ; ----------------------------------------------------------------------------
-; colour from wRedNestScent intensity (X=$B6), $01 if none
+; Red nest scent: 8 + scent/32, or 1 where there is none.
 SurfaceCellColour_RedNestScent:  ldx     z:UIDP(wOverviewCellScent)
         lda     wRedNestScent,x
         beq     @noScent
@@ -132,7 +135,8 @@ SurfaceCellColour_RedNestScent:  ldx     z:UIDP(wOverviewCellScent)
         rts
 
 ; ----------------------------------------------------------------------------
-; occupant/terrain $48 colour else wBlackTrailScent intensity
+; Black trail: occupants as on the terrain map, terrain $48-$4F (nest holes (?)) colour 5,
+; else 8 + trail/32, or 1.
 SurfaceCellColour_BlackTrail:  ldx     z:UIDP(wOverviewCell128)
         lda     wSurfaceOccupancy,x
         beq     @noOccupant
@@ -172,7 +176,7 @@ SurfaceCellColour_BlackTrail:  ldx     z:UIDP(wOverviewCell128)
         rts
 
 ; ----------------------------------------------------------------------------
-; occupant/terrain $48 colour else wRedTrailScent intensity
+; Red trail: as SurfaceCellColour_BlackTrail with wRedTrailScent.
 SurfaceCellColour_RedTrail:  ldx     z:UIDP(wOverviewCell128)
         lda     wSurfaceOccupancy,x
         beq     @noOccupant
@@ -212,6 +216,7 @@ SurfaceCellColour_RedTrail:  ldx     z:UIDP(wOverviewCell128)
         rts
 
 ; ----------------------------------------------------------------------------
+; X = wCellY*128 + wCellX (surface map, 128x64).
 CellIndex128:
         lda     z:UIDP(wCellY)
         xba
@@ -224,6 +229,7 @@ CellIndex128:
         .a8
         tax
         rtl
+; X = wCellY*64 + wCellX (nest maps, 64x64).
 CellIndex64:
         lda     z:UIDP(wCellY)
         xba
@@ -238,6 +244,7 @@ CellIndex64:
         .a8
         tax
         rtl
+; X = (wCellY/2)*64 + wCellX/2 (scent maps are half resolution, 64x32).
 CellIndexScent:
         lda     z:UIDP(wCellY)
         lsr     a
@@ -252,37 +259,40 @@ CellIndexScent:
         .a8
         tax
         rtl
-; draw surface close-up base tilemap and queue NMI VRAM job 9
+; Surface close-up base tilemap, then NMI VRAM job $09.
 DrawCloseUpTilemapJob:  jsr     DrawCloseUpTilemap
         lda     #$09
         sta     z:UIDP(wNmiVramJob)
         rts
 
 ; ----------------------------------------------------------------------------
-; build surface occupant/terrain overlay and queue NMI VRAM job z:UIDP(wNmitimenShadow)
+; Surface close-up object layer, then NMI VRAM job $0A.
 DrawSurfaceObjectsJob:  jsr     BuildSurfaceObjectLayer
         lda     #$0A
         sta     z:UIDP(wNmiVramJob)
         rts
 
 ; ----------------------------------------------------------------------------
+; Surface close-up base: 16x12 cells at the surface scroll into wCloseUpBgMap (rows of 32 words).
+; Per wMapNumber, bank $04:FF00/FF10 point at the map's 128x64 tile-index map and $04:FF60/FF70 at
+; its index -> tilemap-word table.
 DrawCloseUpTilemap:
         lda     #$00
         xba
         lda     a:ABS16(wMapNumber)
         tax
-        lda     $4FF00,x
+        lda     f:SurfaceMapBanks,x
         sta     z:UIDP(wTextPtr+2)
-        lda     $4FF60,x
+        lda     f:MetatileTableBanks,x
         sta     z:UIDP(wSaveSlotPtr+2)
         txa
         asl     a
         tax
         rep     #$20
         .a16
-        lda     $4FF10,x
+        lda     f:SurfaceMapPtrs,x
         sta     z:UIDP(wTextPtr)
-        lda     $4FF70,x
+        lda     f:MetatileTablePtrs,x
         sta     z:UIDP(wSaveSlotPtr)
         sep     #$20
         .a8
@@ -333,7 +343,9 @@ DrawCloseUpTilemap:
         rts
 
 ; ----------------------------------------------------------------------------
-; build 16x12 surface overlay in $1400 from occupancy/terrain (with scent tiles) at camera $0C/$0D
+; Surface close-up overlay: 16x12 tile words in wTileBuffer, occupant tiles where there are
+; creatures, else terrain tiles (with the scent level shown on blank ground, PutSurfaceTerrainTile).
+; Uses wTextPtr as the scent map pointer (ScentViewMapPtrs, bank $7F).
 BuildSurfaceObjectLayer:  lda     #$00
         xba
         lda     a:ABS16(wScentView)
@@ -385,7 +397,9 @@ BuildSurfaceObjectLayer:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; write terrain tile for A to $1400,y, substituting scent tiles when wScentView active
+; In: A = terrain, Y = wTileBuffer offset, X (pushed) = cell index. Store SurfaceTerrainTiles[A];
+; on blank ground ($23E6) in a scent view use scent tile $2780 + 2*level (level = scent>>5).
+; Tile $2F80 is also shown blank. Y += 2.
 PutSurfaceTerrainTile:  phx
         xba
         lda     #$00
@@ -402,6 +416,7 @@ PutSurfaceTerrainTile:  phx
         lda     a:ABS16(wScentView)
         beq     @noScentView
         phy
+        ; pushed X (cell index) -> scent map index, as CellIndexScent
         lda     $04,s
         xba
         lda     $03,s
@@ -448,7 +463,7 @@ PutSurfaceTerrainTile:  phx
         rts
 
 ; ----------------------------------------------------------------------------
-; per-wScentView pointers to scent maps in bank $7F
+; per-wScentView scent map address in bank $7F (0 = none)
 ScentViewMapPtrs:
         .byte   $00
         .byte   $00
@@ -460,7 +475,8 @@ ScentViewMapPtrs:
         .byte   $50
         .byte   $00
         .byte   $58
-; A=occupant; write ant tile (black/red palette by bit7) to $1400,y; carry set if drawn
+; In: A = occupancy id, Y = wTileBuffer offset. Ids < $FE: OccupantTiles[id&$7F] with palette 2
+; (black, $2800) or 3 (red, bit 7, $2C00), Y += 2, carry set. $FE/$FF: carry clear (draw terrain).
 PutOccupantTile:  phy
         cmp     #$FE
         bcs     @notOccupant
@@ -498,7 +514,7 @@ PutOccupantTile:  phy
         rts
 
 ; ----------------------------------------------------------------------------
-; draw black nest close-up base+overlay and queue NMI VRAM job z:UIDP(wMainMode)
+; Black nest close-up base tilemap and object layer, then NMI VRAM job $0B.
 DrawBlackNestViewJob:  jsr     DrawBlackNestBaseTilemap
         jsr     BuildBlackNestObjectLayer
         lda     #$0B
@@ -506,14 +522,14 @@ DrawBlackNestViewJob:  jsr     DrawBlackNestBaseTilemap
         rts
 
 ; ----------------------------------------------------------------------------
-; build black nest shade layer and queue NMI VRAM job $0C
+; Black nest shade layer, then NMI VRAM job $0C.
 DrawBlackNestShadeJob:  jsr     BuildBlackNestShadeLayer
         lda     #$0C
         sta     z:UIDP(wNmiVramJob)
         rts
 
 ; ----------------------------------------------------------------------------
-; draw red nest close-up base+overlay and queue NMI VRAM job z:UIDP(wMainMode)
+; Red nest close-up base tilemap and object layer, then NMI VRAM job $0B.
 DrawRedNestViewJob:  jsr     DrawRedNestBaseTilemap
         jsr     BuildRedNestObjectLayer
         lda     #$0B
@@ -521,14 +537,14 @@ DrawRedNestViewJob:  jsr     DrawRedNestBaseTilemap
         rts
 
 ; ----------------------------------------------------------------------------
-; build red nest shade layer and queue NMI VRAM job $0C
+; Red nest shade layer, then NMI VRAM job $0C.
 DrawRedNestShadeJob:  jsr     BuildRedNestShadeLayer
         lda     #$0C
         sta     z:UIDP(wNmiVramJob)
         rts
 
 ; ----------------------------------------------------------------------------
-; draw nest base tilemap at black nest camera $0E/$0F
+; DrawNestBaseTilemap at the black nest scroll.
 DrawBlackNestBaseTilemap:  lda     z:UIDP(wBlackNestScrollX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wBlackNestScrollY)
@@ -537,7 +553,7 @@ DrawBlackNestBaseTilemap:  lda     z:UIDP(wBlackNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; draw nest base tilemap at red nest camera $10/$11
+; DrawNestBaseTilemap at the red nest scroll.
 DrawRedNestBaseTilemap:  lda     z:UIDP(wRedNestScrollX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wRedNestScrollY)
@@ -546,18 +562,19 @@ DrawRedNestBaseTilemap:  lda     z:UIDP(wRedNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; copy 16x12 nest tiles from $04:EF00 via $04:F200 into wCloseUpBgMap at $93/$94
+; In: wCellX/Y = scroll. Copy 16x12 cells of the fixed nest background ($00:EF00, 64 wide) through
+; the tile table at $04:F200 into wCloseUpBgMap. Both nests share this background.
 DrawNestBaseTilemap:  jsr     NestCameraToMapIndex
         ldx     #$0000
-        lda     #$00
+        lda     #^NestBackground
         sta     z:UIDP(wTextPtr+2)
-        lda     #$04
+        lda     #^MetatileTable9
         sta     z:UIDP(wSaveSlotPtr+2)
         rep     #$20
         .a16
-        lda     #$EF00
+        lda     #.loword(NestBackground)
         sta     z:UIDP(wTextPtr)
-        lda     #$F200
+        lda     #.loword(MetatileTable9)
         sta     z:UIDP(wSaveSlotPtr)
         sep     #$20
         .a8
@@ -602,7 +619,7 @@ DrawNestBaseTilemap:  jsr     NestCameraToMapIndex
         rts
 
 ; ----------------------------------------------------------------------------
-; build 16x12 black nest overlay in $1400 from occupancy/terrain
+; Black nest overlay in wTileBuffer: occupant tiles, else PutNestTerrainTile.
 BuildBlackNestObjectLayer:  lda     z:UIDP(wBlackNestScrollX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wBlackNestScrollY)
@@ -641,7 +658,7 @@ BuildBlackNestObjectLayer:  lda     z:UIDP(wBlackNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; build 16x12 red nest overlay in $1400 from occupancy/terrain
+; Red nest overlay in wTileBuffer: occupant tiles, else PutNestTerrainTile.
 BuildRedNestObjectLayer:  lda     z:UIDP(wRedNestScrollX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wRedNestScrollY)
@@ -680,7 +697,9 @@ BuildRedNestObjectLayer:  lda     z:UIDP(wRedNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; write nest terrain tile for A to $1400,y (animated/special tiles for $2E/$5D)
+; In: A = nest terrain, Y = wTileBuffer offset, X (pushed) = cell index. NestTerrainTiles[A]; tile
+; $2B82 is replaced by a per-map tile (OverviewBorderTiles + wMapTableIndex); terrain $2E and $5D
+; get one of four NestSpecialTiles by cell index & 3. Y += 2.
 PutNestTerrainTile:  phx
         xba
         lda     #$00
@@ -728,7 +747,7 @@ PutNestTerrainTile:  phx
         rts
 
 ; ----------------------------------------------------------------------------
-; 4 tile words for nest terrain $2E/$5D chosen by X&3
+; 4 tile words for nest terrain $2E/$5D, picked by cell index & 3
 NestSpecialTiles:
         .byte   $A0
         .byte   $37
@@ -738,7 +757,8 @@ NestSpecialTiles:
         .byte   $37
         .byte   $E4
         .byte   $37
-; build 2x2-per-cell shade map in $1800 from black nest terrain (>=$4E dug)
+; Black nest shade map in wShadeBuffer: each cell is 2x2 tiles of $2410 where terrain >= $4E
+; (dug), $2400 elsewhere. (Walks the same cells as the red one, counting down.)
 BuildBlackNestShadeLayer:  lda     z:UIDP(wBlackNestScrollX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wBlackNestScrollY)
@@ -788,7 +808,7 @@ BuildBlackNestShadeLayer:  lda     z:UIDP(wBlackNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; build 2x2-per-cell shade map in $1800 from red nest terrain (>=$4E dug)
+; Red nest shade map in wShadeBuffer, as BuildBlackNestShadeLayer.
 BuildRedNestShadeLayer:  lda     z:UIDP(wRedNestScrollX)
         sta     z:UIDP(wCellX)
         lda     z:UIDP(wRedNestScrollY)
@@ -841,23 +861,25 @@ BuildRedNestShadeLayer:  lda     z:UIDP(wRedNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
+; Build wSurfaceTerrain (128x64) for wMapNumber: each byte of the map's tile-index map ($04:FF00/FF10)
+; through its terrain table ($04:FF30/FF40).
 BuildSurfaceTerrain:
         lda     #$00
         xba
         lda     a:ABS16(wMapNumber)
         tax
-        lda     $4FF00,x
+        lda     f:SurfaceMapBanks,x
         sta     z:UIDP(wTextPtr+2)
-        lda     $4FF30,x
+        lda     f:TerrainTableBanks,x
         sta     z:UIDP(wSaveSlotPtr+2)
         txa
         asl     a
         tax
         rep     #$20
         .a16
-        lda     $4FF10,x
+        lda     f:SurfaceMapPtrs,x
         sta     z:UIDP(wTextPtr)
-        lda     $4FF40,x
+        lda     f:TerrainTablePtrs,x
         sta     z:UIDP(wSaveSlotPtr)
         sep     #$20
         .a8
@@ -885,6 +907,7 @@ BuildSurfaceTerrain:
         rts
 
 ; ----------------------------------------------------------------------------
+; Y = wCellY*128 + wCellX.
 CameraToMapIndex:
         lda     z:UIDP(wCellY)
         xba
@@ -899,7 +922,7 @@ CameraToMapIndex:
         rts
 
 ; ----------------------------------------------------------------------------
-; Y = 64-wide nest map index from $93/$94
+; Y = wCellY*64 + (wCellX & $3F).
 NestCameraToMapIndex:  lda     z:UIDP(wCellY)
         xba
         lda     z:UIDP(wCellX)
@@ -916,6 +939,7 @@ NestCameraToMapIndex:  lda     z:UIDP(wCellY)
         rts
 
 ; ----------------------------------------------------------------------------
+        ; Unreferenced: CellIndexScent returning Y
         lda     z:UIDP(wCellY)
         lsr     a
         xba

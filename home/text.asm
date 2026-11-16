@@ -1,4 +1,5 @@
-; Text queue, hex printing, FatalError and the NMI VRAM write list.
+; In: X = row<<8 | column. Start a run in wVramWriteList at VRAM row*32 + column, high byte ORed
+; with wTextMapHigh. Output: X = list offset for the data words.
 TextCursorToVram:
         rep     #$20
         .a16
@@ -25,6 +26,8 @@ TextCursorToVram:
         rts
 
 ; ----------------------------------------------------------------------------
+; In: X = position, Y = $FF-terminated string in bank $01. Queue it with attribute wTextAttr.
+; Changes wTextPtr, wVramWriteListLen.
 QueueText01:
         jsr     TextCursorToVram
         sty     z:UIDP(wTextPtr)
@@ -49,6 +52,8 @@ QueueText01:
         rts
 
 ; ----------------------------------------------------------------------------
+; In: A = byte, X = position. Prints A as two hex digits with D=$0100, B=0 and returns (long);
+; nothing fatal happens here (?).
 FatalError:
         tay
         phd
@@ -65,7 +70,8 @@ FatalError:
         plb
         pld
         rtl
-; Print $BE as 3 BCD digits in 2-row big font at X (tile base $8A); uses LC541 twice
+; In: Y = value, X = position. Print 3 decimal digits in the 2-row big font: top row from tile
+; wBigDigitBase, bottom row from +$10. A zero hundreds digit shows tile $0A (blank).
 QueueBigDecimal3:  sty     z:UIDP(wMulDivA)
         jsr     WordToBcd
         phx
@@ -94,7 +100,7 @@ QueueBigDecimal3:  sty     z:UIDP(wMulDivA)
         rts
 
 ; ----------------------------------------------------------------------------
-; Queue one row of 3 digits from $C6/$C7 (hundreds 0 -> tile $0A) at tile base $8A
+; One row of the 3 big digits in wMulDivResult (BCD) at X, tiles wBigDigitBase + digit.
 QueueBigDigitsRow:  jsr     TextCursorToVram
         lda     z:UIDP(wMulDivResult+1)
         and     #$0F
@@ -143,8 +149,9 @@ QueueBigDigitsRow:  jsr     TextCursorToVram
         rts
 
 ; ----------------------------------------------------------------------------
-; Convert A to BCD (ByteToBcd) then queue as 2 digits at cursor X
+; In: A = byte (0-99), X = position. Print 2 decimal digits (ByteToBcd, then QueueHexByte).
 QueueDecimalByte:  jsr     ByteToBcd
+; In: A = byte, X = position. Print it as 2 hex digits with wTextAttr.
 QueueHexByte:
         pha
         jsr     TextCursorToVram
@@ -181,7 +188,7 @@ QueueHexByte:
         rts
 
 ; ----------------------------------------------------------------------------
-; Convert $BE to BCD (WordToBcd) and queue 3 digits, blank leading hundreds
+; In: Y = value, X = position. Print 3 decimal digits, a zero hundreds digit as a space.
 QueueDecimal3:  sty     z:UIDP(wMulDivA)
         jsr     WordToBcd
         jsr     TextCursorToVram
@@ -229,7 +236,7 @@ QueueDecimal3:  sty     z:UIDP(wMulDivA)
         rts
 
 ; ----------------------------------------------------------------------------
-; Queue low nibble of A as one hex digit at cursor X
+; In: A = nibble, X = position. Print one hex digit.
 QueueHexNibble:  pha
         jsr     TextCursorToVram
         lda     #$00
@@ -252,6 +259,7 @@ QueueHexNibble:  pha
         rts
 
 ; ----------------------------------------------------------------------------
+; '0'-'9', 'A'-'F'. The 24 bytes after it are an unreferenced code fragment read as data.
 HexDigits:
         .byte   $30
         .byte   $31
@@ -293,7 +301,8 @@ HexDigits:
         .byte   $2C
         .byte   $C8
         .byte   $60
-; Write A as 2 hex digits to $0B00,x suppressing leading zeros via $97
+; In: A = byte, X = wTextBuffer offset. Append 2 hex digits, leading zeros as spaces while
+; wHexDigitShown is 0. X advances.
 BufferHexByteNoLead:  pha
         lsr     a
         lsr     a
@@ -306,7 +315,8 @@ BufferHexByteNoLead:  pha
         rts
 
 ; ----------------------------------------------------------------------------
-; Write nibble (A) to $0B00,x; blank if zero and $97 clear, else set $97
+; In: A = nibble. Append one digit to wTextBuffer,x; a space while it and all before are 0.
+; Sets wHexDigitShown at the first nonzero digit.
 BufferHexNibbleNoLead:  xba
         lda     z:UIDP(wHexDigitShown)
         bne     @leadDone
@@ -327,6 +337,7 @@ BufferHexNibbleNoLead:  xba
         rts
 
 ; ----------------------------------------------------------------------------
+; Unreferenced: store B (or a space before the first digit) to wTextBuffer,x
         xba
         lda     z:UIDP(wHexDigitShown)
         bne     @keepChar
@@ -338,7 +349,8 @@ BufferHexNibbleNoLead:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; Advance wStatusBarField 0-5 and redraw one status-bar field (energy/pop/lives)
+; Redraw the next status-bar field (wStatusBarField cycles 0-5 through StatusBarJumpTable); each
+; view loop calls it once a pass, so the bar refreshes over 6 passes.
 UpdateStatusBar:  lda     #$00
         xba
         inc     z:UIDP(wStatusBarField)
@@ -358,7 +370,7 @@ StatusBarJumpTable:  .addr   StatusBar_BlackEnergy
         .addr   StatusBar_RedPopulation
         .addr   StatusBar_YellowLives
 ; ----------------------------------------------------------------------------
-; Draw black colony label and energy bar
+; Black colony swatch at row $1A col 1 and its energy bar (wBlackColonyEnergy/2, 6 tiles).
 StatusBar_BlackEnergy:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$1A01
@@ -375,7 +387,7 @@ StatusBar_BlackEnergy:  lda     #$2C
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw red colony label and energy bar
+; Red colony icon at row $1A col $15 and its energy bar (wRedColonyEnergy/2, 6 tiles).
 StatusBar_RedEnergy:  lda     #$20
         sta     z:UIDP(wTextAttr)
         ldx     #$1A15
@@ -390,7 +402,7 @@ StatusBar_RedEnergy:  lda     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw yellow ant energy bar
+; Yellow ant energy bar at row $1A col $0E (wYellowEnergy/2, 6 tiles).
 StatusBar_YellowEnergy:  lda     #$28
         sta     z:UIDP(wTextAttr)
         lda     #$30
@@ -402,7 +414,7 @@ StatusBar_YellowEnergy:  lda     #$28
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw black population digits and label
+; Black population (wBlackPopulation, 3 digits, no blanking) and swatch on row $19.
 StatusBar_BlackPopulation:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         rep     #$20
@@ -424,7 +436,7 @@ StatusBar_BlackPopulation:  lda     #$2C
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw red population digits and label
+; Red population (3 digits) and icon on row $19.
 StatusBar_RedPopulation:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         rep     #$20
@@ -448,7 +460,7 @@ StatusBar_RedPopulation:  lda     #$2C
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw yellow ant lives count (or no-lives text) and label
+; Yellow ant lives (2 digits) at row $1A col $0B, or the no-lives text when wYellowLives < 0.
 StatusBar_YellowLives:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         lda     a:ABS16(wYellowLives)
@@ -468,7 +480,8 @@ StatusBar_YellowLives:  lda     #$2C
         rts
 
 ; ----------------------------------------------------------------------------
-; Queue horizontal bar of A/8 full tiles (max $27) with palette $8C at X
+; In: A = length in pixels, X = position, wBarMax = maximum (pixels). Draws wBarMax/8 tiles: full
+; $FF, the partial one $F7+remainder, then empty $F7. A is clamped to wBarMax.
 QueueEnergyBar:  cmp     z:UIDP(wBarMax)
         bcc     @clamped
         lda     z:UIDP(wBarMax)
@@ -520,6 +533,8 @@ QueueEnergyBar:  cmp     z:UIDP(wBarMax)
         rts
 
 ; ----------------------------------------------------------------------------
+; NMI: write every run in wVramWriteList (address, words until $FFFF) to VRAM; empty the list.
+; A data word $FFFF would end its run early.
 NmiFlushVramList:
         rep     #$20
         .a16
@@ -544,7 +559,7 @@ NmiFlushVramList:
         rts
 
 ; ----------------------------------------------------------------------------
-; Copy $FF-terminated string at bank01:Y to $0B00,x (terminator not copied)
+; In: Y = string in bank $01, X = wTextBuffer offset. Copy it without the $FF; X advances.
 CopyStringToBuffer:  sty     z:UIDP(wTextPtr)
         lda     #$01
         sta     z:UIDP(wTextPtr+2)
@@ -562,7 +577,8 @@ CopyStringToBuffer:  sty     z:UIDP(wTextPtr)
         rts
 
 ; ----------------------------------------------------------------------------
-; Queue text box top border row (width $77-$75+1) if $30 set
+; In: X = position of the first inner cell. If wTextBoxBorders, queue the top border one column to
+; the left: corner $0A, (wBoxRight-wBoxLeft+1) x $06, corner $0C.
 DrawTextBoxTopEdge:  lda     a:ABS16(wTextBoxBorders)
         bne     @boxEnabled
         rts
@@ -605,7 +621,7 @@ DrawTextBoxTopEdge:  lda     a:ABS16(wTextBoxBorders)
         rts
 
 ; ----------------------------------------------------------------------------
-; Queue blank text box interior row with side borders if $30 set
+; If wTextBoxBorders, queue one box row: side $08, spaces, side $09.
 DrawTextBoxMiddleRow:  lda     a:ABS16(wTextBoxBorders)
         bne     @boxEnabled
         rts
@@ -648,7 +664,7 @@ DrawTextBoxMiddleRow:  lda     a:ABS16(wTextBoxBorders)
         rts
 
 ; ----------------------------------------------------------------------------
-; Queue text box bottom border row if $30 set
+; If wTextBoxBorders, queue the bottom border: $0B, $07..., $0D.
 DrawTextBoxBottomEdge:  lda     a:ABS16(wTextBoxBorders)
         bne     @boxEnabled
         rts
@@ -691,7 +707,9 @@ DrawTextBoxBottomEdge:  lda     a:ABS16(wTextBoxBorders)
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw a text box at X width A and type byte text from bank01:Y ($FE newline $FF end)
+; In: X = top-left inner cell (column, row = wBoxTop), A = width, Y = string in bank $01.
+; Draw the box and type the text one line per frame, growing the box a row at each line break or
+; when a line reaches wBoxRight. Changes wBoxLeft/Top/Right, wTextX/Y, wTextPtr.
 OpenTextBox:  stx     z:UIDP(wBoxLeft)
         stx     z:UIDP(wTextX)
         clc
@@ -720,7 +738,7 @@ OpenTextBox:  stx     z:UIDP(wBoxLeft)
         lda     z:UIDP(wTextX)
         tax
         jsr     DrawTextBoxBottomEdge
-; Text box loop: per-frame type text on current line
+; Text box loop: type the current line (one per frame).
 OpenTextBox_NextChunk:  jsr     WaitFrame
         ldx     z:UIDP(wTextX)
         jsr     TextCursorToVram
@@ -748,7 +766,7 @@ OpenTextBox_NextChunk:  jsr     WaitFrame
 @checkLineEnd:  lda     z:UIDP(wBoxRight)
         cmp     z:UIDP(wTextX)
         bcs     @Loop
-; Text box: terminate line, move down a row and extend box border
+; Text box: end the run, move to the next row and extend the box by one row.
 OpenTextBox_NewLine:  lda     #$FF
         sta     a:ABS16(wVramWriteList),x
         inx
@@ -767,7 +785,7 @@ OpenTextBox_NewLine:  lda     #$FF
         tax
         jsr     DrawTextBoxBottomEdge
         bra     OpenTextBox_NextChunk
-; Text box: terminate queue and return
+; Text box: end the run and return after a frame.
 OpenTextBox_Done:  sta     a:ABS16(wVramWriteList),x
         inx
         sta     a:ABS16(wVramWriteList),x
@@ -777,7 +795,7 @@ OpenTextBox_Done:  sta     a:ABS16(wVramWriteList),x
         rts
 
 ; ----------------------------------------------------------------------------
-; Like OpenTextBox but text is 16-bit tile words ($FFFF end, $FFFE newline)
+; As OpenTextBox but the text is 16-bit tilemap words ($FFFF end, $FFFE new line), written as is.
 OpenTextBoxWords:  stx     z:UIDP(wBoxLeft)
         stx     z:UIDP(wTextX)
         clc
@@ -863,6 +881,7 @@ OpenTextBoxWords:  stx     z:UIDP(wBoxLeft)
         rts
 
 ; ----------------------------------------------------------------------------
+        ; Unreferenced: queue the single tile A at position X
         pha
         jsr     TextCursorToVram
         pla
@@ -880,7 +899,8 @@ OpenTextBoxWords:  stx     z:UIDP(wBoxLeft)
         rts
 
 ; ----------------------------------------------------------------------------
-; Compare $FF-terminated bank01:X string with [A:Y]; carry set if equal
+; In: X = $FF-terminated string in bank $01, A:Y = other string. Output: carry set if the other
+; string starts with it. Changes wTextPtr, wSaveSlotPtr.
 CompareStringPrefix:  sty     z:UIDP(wSaveSlotPtr)
         sta     z:UIDP(wSaveSlotPtr+2)
         stx     z:UIDP(wTextPtr)

@@ -1,6 +1,8 @@
 ; New game / map build (modes $19-$1A) and the play loops of the map, close-up and nest views ($1C-$22).
 ; ----------------------------------------------------------------------------
-; mode $19: clears wIndoorArea / wMapNumber, picks the map tables (SectionIndoorAreas/817B)
+; Mode $19: in the Full Game, pick wIndoorArea and wMapNumber for the current yard section
+; (SectionIndoorAreas/SectionMapNumbers, index Y*8+X) and clear wHouseBusy. Other games keep them.
+; Then on to mode $1A.
 GM_NewGame:  lda     a:ABS16(wGameMode)
         cmp     #$02
         bne     @next
@@ -23,7 +25,14 @@ GM_NewGame:  lda     a:ABS16(wGameMode)
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $1A: builds the surface terrain (BuildSurfaceTerrain) for the chosen map
+; Mode $1A: start a level. NMI off throughout except a short APU reset.
+; Resets the view scrolls, overview/scent view, message queue, wEndFlags and the caste/behaviour
+; ratios; builds wSurfaceTerrain unless a save was just loaded; copies the map's ant-lion level
+; table ($4E bytes) to wAntlionLevelTable; for a fresh level takes the section strengths from the
+; Full Game grids and calls Far_ResetLevelState. Tutorial (wGameMode 0) clears wSpiderActive; all
+; but the Full Game clear wMowerLocalTimer. Then follows the yellow ant's layer, starts the sim task
+; and loads the map's sound set (MapSoundSetTable).
+; Changes: wInCloseUp=1, wSavedGameLoaded=0, wSoundSet, the scroll and ratio words above.
 GM_BuildMap:  jsr     DisableNmi
         lda     #$38
         sta     z:UIDP(wSurfaceScrollX)
@@ -37,8 +46,8 @@ GM_BuildMap:  jsr     DisableNmi
         sta     z:UIDP(wRedNestScrollY)
         stz     a:ABS16(wOverviewKind)
         stz     a:ABS16(wScentView)
-        stz     a:ABS16(wPlayActive)
-        stz     a:ABS16(wUnk0053)
+        stz     a:ABS16(wInCloseUp)
+        stz     a:ABS16(wUnused0053)
         stz     a:ABS16(wHouseViewMode)
         lda     #$01
         sta     a:ABS16(wBlackUseBehaviorTable)
@@ -54,9 +63,9 @@ GM_BuildMap:  jsr     DisableNmi
         bne     @fromSave
         jsr     BuildSurfaceTerrain
 @fromSave:  ldy     #$003C
-        sty     a:ABS16(wDiggerRatio)
-        ldy     #$0014
         sty     a:ABS16(wForagerRatio)
+        ldy     #$0014
+        sty     a:ABS16(wDiggerRatio)
         sty     a:ABS16(wNurseRatio)
         ldy     #$0028
         sty     a:ABS16(wCasteSoldiers)
@@ -74,6 +83,7 @@ GM_BuildMap:  jsr     DisableNmi
         tax
         rep     #$20
         .a16
+        ; per-map tables, index wMapNumber*2
         lda     MapOverviewTileOffsets,x
         sta     a:ABS16(wMapTableIndex)
         lda     MapAntlionLevelTablePtrs,x
@@ -94,6 +104,7 @@ GM_BuildMap:  jsr     DisableNmi
         bne     @levelReady
         rep     #$20
         .a16
+        ; fresh level: seed the colonies from this section's Full Game strengths
         lda     f:wCurSectionY
         asl     a
         asl     a
@@ -154,9 +165,10 @@ GM_BuildMap:  jsr     DisableNmi
         sta     a:ABS16(wFollowYellowPending)
         jsr     FollowYellowLayer
         lda     #$01
-        sta     a:ABS16(wPlayActive)
+        sta     a:ABS16(wInCloseUp)
         jsr     MapView_StartSimTask
         jsr     EnableNmi
+        ; silence the APU ports for 4 frames before loading the new sound set
         stz     APUIO0
         stz     APUIO1
         stz     APUIO2
@@ -176,7 +188,8 @@ GM_BuildMap:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; Set wTaskCount=4, create sim task (CreateTask #$02,$8024), and leave task slot 4 inactive
+; Create the sim thread (SimThread) as task 2 with wTaskCount=4 (paused), left inactive
+; (wTaskActive+4=0) until a view loop enables it. Runs with B=0, D=0.
 MapView_StartSimTask:  phb
         lda     #$00
         pha
@@ -195,7 +208,10 @@ MapView_StartSimTask:  phb
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $1C: main play loop (pops wMessageQueue, reads the joypad)
+; Mode $1C: overview map loop. Each frame draws one overview strip with NMI/IRQ off
+; (DrawOverviewStrip) and one population stat, pops a sim message, handles clicks (MapView_ClickJump),
+; Select (to the close-up of wOverviewKind), Y/X/pause and the menu bar, then CheckGameOver.
+; Exits when wMainMode changes, with the sim stopped and music faded out.
 GM_MapView:  lda     a:ABS16(wSimSpeed)
         sta     a:ABS16(wSimSpeedCounter)
         inc     a:ABS16(wTaskActive+4)
@@ -213,12 +229,13 @@ GM_MapView:  lda     a:ABS16(wSimSpeed)
 @noMessage:  jsr     MapView_ClickJump
         lda     a:ABS16(wMouseConnected)
         bne     @noPause
+        ; pad only: Select ($20 of JOY1H) zooms into the close-up
         lda     JOY1H
         bit     #$20
         beq     @noSelect
         stz     a:ABS16(wTaskActive+4)
         lda     #$01
-        sta     a:ABS16(wPlayActive)
+        sta     a:ABS16(wInCloseUp)
         jsr     MapView_SetExitMode
         jsr     StopMusicAndFadeOut
         rts
@@ -253,7 +270,9 @@ GM_MapView:  lda     a:ABS16(wSimSpeed)
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $1E: close-up loop; back to mode $1B
+; Mode $1E: surface close-up loop. Even frames redraw the 16x12 base tilemap (job $09), odd frames the
+; object layer (job $0A); a menu or click is handled after each. Also redraws one status-bar field
+; per pass. Select returns to the overview (mode $1B, wInCloseUp=0) with a mosaic fade.
 GM_CloseUp:  lda     a:ABS16(wSimSpeed)
         sta     a:ABS16(wSimSpeedCounter)
         inc     a:ABS16(wTaskActive+4)
@@ -276,7 +295,7 @@ GM_CloseUp:  lda     a:ABS16(wSimSpeed)
         stz     a:ABS16(wTaskActive+4)
         lda     #$1B
         sta     z:UIDP(wMainMode)
-        stz     a:ABS16(wPlayActive)
+        stz     a:ABS16(wInCloseUp)
         jsr     StopMusicAndFadeOutMosaic
         rts
 
@@ -305,7 +324,7 @@ GM_CloseUp:  lda     a:ABS16(wSimSpeed)
         rts
 
 ; ----------------------------------------------------------------------------
-; Close-up per-frame: run the menu if one was selected, else handle a map click
+; Close-up per frame: run the menu if one was selected, else handle a map click.
 CloseUp_HandleSelection:  jsr     CloseUp_TryRunMenu
         bcc     @noMenu
         rts
@@ -315,7 +334,8 @@ CloseUp_HandleSelection:  jsr     CloseUp_TryRunMenu
         rts
 
 ; ----------------------------------------------------------------------------
-; If wMenuSelection<6, pause and run the menu handler; carry set if run
+; If wMenuSelection < 6 (a menu-bar item), pause the sim, run it and resume.
+; Output: carry set if a menu ran. Shared by nothing else; the nest views have copies.
 CloseUp_TryRunMenu:  lda     z:UIDP(wMenuSelection)
         cmp     #$06
         bcs     @noMenu
@@ -330,7 +350,11 @@ CloseUp_TryRunMenu:  lda     z:UIDP(wMenuSelection)
         rts
 
 ; ----------------------------------------------------------------------------
-; Close-up click: set the cursor cell, then the Yellow ant menu or an ant-info popup; sets $026A cursor kind
+; Close-up click. wMenuSelection / +1 = 6 means left / right click on the map.
+; Left: set the dig/move target at the cursor cell, wClickCommand=0.
+; Right: on the yellow ant open YellowAntMenu; on an ant (occupant >= 8, bit 7 = red) show its info
+; and set wClickCommand 4 (black) or 3 (red); else wClickCommand=1.
+; Changes: wMenuSelection(+1)=$FF, wCellX/Y, wTool*, wFind*, wClickCommand.
 CloseUp_HandleClick:  lda     z:UIDP(wMenuSelection)
         cmp     #$06
         beq     @leftClick
@@ -364,6 +388,7 @@ CloseUp_HandleClick:  lda     z:UIDP(wMenuSelection)
         rts
 
 ; ----------------------------------------------------------------------------
+; occupancy 1-7 are not ants (food, pebbles... (?))
 @notYellow:  jsl     f:CellIndex128
         lda     wSurfaceOccupancy,x
         beq     @noAnt
@@ -391,7 +416,7 @@ CloseUp_HandleClick:  lda     z:UIDP(wMenuSelection)
         rts
 
 ; ----------------------------------------------------------------------------
-; Convert the cursor to a surface cell ($93/$94 = cursor/16 + $0C/$0D), then call SetDigTarget with layer 1
+; wCellX/Y = cursor/16 + surface scroll (one cell = one 16x16 tile); then SetDigTarget for layer 1.
 CloseUp_CursorToCell:  lda     #$00
         xba
         lda     z:UIDP(wCursorX)
@@ -417,7 +442,8 @@ CloseUp_CursorToCell:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; A=occupant id: set up $025E-$0264 for layer 1 and call FindSurfaceObjectAt
+; In: A = occupancy id (bit 7 = red). Look up that creature at wToolTarget on the surface:
+; sets wFindObjectId/X/Y/Layer=1, result in wFoundObjectIndex (FindSurfaceObjectAt).
 CloseUp_ShowAntInfo:  xba
         lda     #$00
         xba
@@ -436,7 +462,8 @@ CloseUp_ShowAntInfo:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $20: back to mode $1B
+; Mode $20: black nest close-up loop. Same shape as GM_CloseUp: shade layer (job $0C) and base+object
+; layer (job $0B) on alternate frames. Select returns to mode $1B.
 GM_NestViewA:  lda     a:ABS16(wSimSpeed)
         sta     a:ABS16(wSimSpeedCounter)
         inc     a:ABS16(wTaskActive+4)
@@ -459,7 +486,7 @@ GM_NestViewA:  lda     a:ABS16(wSimSpeed)
         stz     a:ABS16(wTaskActive+4)
         lda     #$1B
         sta     z:UIDP(wMainMode)
-        stz     a:ABS16(wPlayActive)
+        stz     a:ABS16(wInCloseUp)
         jsr     StopMusicAndFadeOutMosaic
         rts
 
@@ -488,7 +515,7 @@ GM_NestViewA:  lda     a:ABS16(wSimSpeed)
         rts
 
 ; ----------------------------------------------------------------------------
-; Black-nest per-frame: run the menu if one was selected, else handle a map click
+; Black nest per frame: run the menu if one was selected, else handle a map click.
 BlackNest_HandleSelection:  jsr     BlackNest_TryRunMenu
         bcc     @noMenu
         rts
@@ -498,7 +525,7 @@ BlackNest_HandleSelection:  jsr     BlackNest_TryRunMenu
         rts
 
 ; ----------------------------------------------------------------------------
-; If wMenuSelection<6, pause and run the menu handler; carry set if run
+; Copy of CloseUp_TryRunMenu: carry set if a menu-bar item ran.
 BlackNest_TryRunMenu:  lda     z:UIDP(wMenuSelection)
         cmp     #$06
         bcs     @noMenu
@@ -513,7 +540,9 @@ BlackNest_TryRunMenu:  lda     z:UIDP(wMenuSelection)
         rts
 
 ; ----------------------------------------------------------------------------
-; Black-nest click: check terrain or occupant at the cell, show the Yellow menu or ant info; sets $026A
+; Black nest click, as CloseUp_HandleClick but on layer 2. A left click also sets the cursor kind:
+; wClickCommand 0 on open floor, 2 on wall (terrain $20-$2E or $4F-$5E). A right click on an empty
+; entrance cell ($2E/$5D) leaves wClickCommand unchanged.
 BlackNest_HandleClick:  lda     z:UIDP(wMenuSelection)
         cmp     #$06
         beq     @leftClick
@@ -594,7 +623,7 @@ BlackNest_HandleClick:  lda     z:UIDP(wMenuSelection)
 @done:  rts
 
 ; ----------------------------------------------------------------------------
-; Convert the cursor to a black-nest cell ($93/$94 via $0E/$0F), then call SetDigTarget with layer 2
+; wCellX/Y = cursor/16 + black nest scroll; then SetDigTarget for layer 2.
 BlackNest_CursorToCell:  lda     #$00
         xba
         lda     z:UIDP(wCursorX)
@@ -620,7 +649,7 @@ BlackNest_CursorToCell:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; A=occupant id: set up $025E-$0264 for layer 2 and call FindBlackNestObjectAt
+; In: A = occupancy id. As CloseUp_ShowAntInfo for layer 2 (FindBlackNestObjectAt).
 BlackNest_ShowAntInfo:  xba
         lda     #$00
         xba
@@ -639,7 +668,7 @@ BlackNest_ShowAntInfo:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $22: back to mode $1B
+; Mode $22: red nest close-up loop; GM_NestViewA with the job order swapped. Select returns to $1B.
 GM_NestViewB:  lda     a:ABS16(wSimSpeed)
         sta     a:ABS16(wSimSpeedCounter)
         inc     a:ABS16(wTaskActive+4)
@@ -662,7 +691,7 @@ GM_NestViewB:  lda     a:ABS16(wSimSpeed)
         stz     a:ABS16(wTaskActive+4)
         lda     #$1B
         sta     z:UIDP(wMainMode)
-        stz     a:ABS16(wPlayActive)
+        stz     a:ABS16(wInCloseUp)
         jsr     StopMusicAndFadeOutMosaic
         rts
 
@@ -691,7 +720,7 @@ GM_NestViewB:  lda     a:ABS16(wSimSpeed)
         rts
 
 ; ----------------------------------------------------------------------------
-; Red-nest per-frame: run the menu if one was selected, else handle a map click
+; Red nest per frame: run the menu if one was selected, else handle a map click.
 RedNest_HandleSelection:  jsr     RedNest_TryRunMenu
         bcc     @noMenu
         rts
@@ -701,7 +730,7 @@ RedNest_HandleSelection:  jsr     RedNest_TryRunMenu
         rts
 
 ; ----------------------------------------------------------------------------
-; If wMenuSelection<6, pause and run the menu handler; carry set if run
+; Copy of CloseUp_TryRunMenu: carry set if a menu-bar item ran.
 RedNest_TryRunMenu:  lda     z:UIDP(wMenuSelection)
         cmp     #$06
         bcs     @noMenu
@@ -716,7 +745,7 @@ RedNest_TryRunMenu:  lda     z:UIDP(wMenuSelection)
         rts
 
 ; ----------------------------------------------------------------------------
-; Red-nest click: check terrain or occupant at the cell, show the Yellow menu or ant info; sets $026A
+; Red nest click: BlackNest_HandleClick on layer 3 (wRedNestTerrain / wRedNestOccupancy).
 RedNest_HandleClick:  lda     z:UIDP(wMenuSelection)
         cmp     #$06
         beq     @leftClick
@@ -797,7 +826,7 @@ RedNest_HandleClick:  lda     z:UIDP(wMenuSelection)
 @done:  rts
 
 ; ----------------------------------------------------------------------------
-; Convert the cursor to a red-nest cell ($93/$94 via $10/$11), then call SetDigTarget with layer 3
+; wCellX/Y = cursor/16 + red nest scroll; then SetDigTarget for layer 3.
 RedNest_CursorToCell:  lda     #$00
         xba
         lda     z:UIDP(wCursorX)
@@ -823,7 +852,7 @@ RedNest_CursorToCell:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; A=occupant id: set up $025E-$0264 for layer 3 and call FindRedNestObjectAt
+; In: A = occupancy id. As CloseUp_ShowAntInfo for layer 3 (FindRedNestObjectAt).
 RedNest_ShowAntInfo:  xba
         lda     #$00
         xba
@@ -842,7 +871,11 @@ RedNest_ShowAntInfo:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; Clicked on the Yellow ant: run the command menu (queen menu if wYellowKind=$40) and store wYellowMenuCommand
+; Right click on the yellow ant: stop the sim and run its command menu.
+; Queen (wYellowKind $40): in a nest view a one-item menu (command 9), on the surface a menu whose
+; choice becomes command 8+n. Others: the 17-row ant menu, command n+1, with a per-item SFX
+; (YellowAntMenuSfx). Cancel stores nothing.
+; Output: wYellowMenuCommand. Restarts the sim on the way out.
 YellowAntMenu:  stz     a:ABS16(wTaskActive+4)
         lda     a:ABS16(wYellowKind)
         cmp     #$40
@@ -878,9 +911,9 @@ YellowAntMenu:  stz     a:ABS16(wTaskActive+4)
         jsl     f:PlaySfx3
         lda     z:UIDP(wMenuCursor)
         inc     a
-; Tail entry: A -> wYellowMenuCommand, then resume
+; Tail entry: A -> wYellowMenuCommand, then resume.
 YellowAntMenu_StoreCommand:  sta     a:ABS16(wYellowMenuCommand)
-; Tail entry: restore the view VRAM job and restart the sim tasks
+; Tail entry: restore the view's VRAM job and let the sim task run again.
 YellowAntMenu_Resume:  jsr     RestoreViewVramJob
         lda     a:ABS16(wSimSpeed)
         sta     a:ABS16(wSimSpeedCounter)
@@ -888,7 +921,7 @@ YellowAntMenu_Resume:  jsr     RestoreViewVramJob
         rts
 
 ; ----------------------------------------------------------------------------
-; Dispatch wMenuSelection (0-5) through MenuBarHandlers, then clear the selection
+; In: wMenuSelection = menu-bar item 0-5. Run its handler (MenuBarHandlers), then clear the selection.
 RunMenuBarSelection:  jsr     WaitFrame
         lda     z:UIDP(wMenuSelection)
         cmp     #$06
@@ -912,10 +945,12 @@ MenuBarHandlers:  .addr   MenuBar_Map
         .addr   MenuBar_Scent
         .addr   MenuBar_Info
         .addr   MenuBar_Game
-        .addr   MenuBar_Edit
+        .addr   MenuBar_Records
         .addr   MenuBar_Options
 ; ----------------------------------------------------------------------------
-; Map menu: choose a view (wOverviewKind/$02B3/wMainMode from tables) or redraw the current one
+; Map menu: 3 overviews and 3 close-ups. Sets wOverviewKind, wInCloseUp (1 = close-up) and
+; wMainMode (the view's init mode). Choosing the overview already shown just redraws its actors,
+; label and population panel.
 MenuBar_Map:  ldx     #$0605
         ldy     #$8756
         lda     #$11
@@ -931,15 +966,16 @@ MenuBar_Map:  ldx     #$0605
         lda     MapMenuOverviewKinds,x
         sta     a:ABS16(wOverviewKind)
         lda     MapMenuCloseUpFlags,x
-        sta     a:ABS16(wPlayActive)
+        sta     a:ABS16(wInCloseUp)
         lda     MapMenuModes,x
+        ; tables hold init modes; the loop mode is one higher
         inc     a
         cmp     z:UIDP(wMainMode)
         beq     @sameMode
         dec     a
         sta     z:UIDP(wMainMode)
         bra     @done
-@sameMode:  lda     a:ABS16(wPlayActive)
+@sameMode:  lda     a:ABS16(wInCloseUp)
         bne     @done
         jsr     WaitFrame
         jsr     SpawnMapViewActors
@@ -958,7 +994,7 @@ MapMenuOverviewKinds:
         .byte   $00
         .byte   $01
         .byte   $02
-; Map menu choice -> $02B3 (0=overview, 1=close-up)
+; Map menu choice -> wInCloseUp (0 = overview, 1 = close-up)
 MapMenuCloseUpFlags:
         .byte   $00
         .byte   $00
@@ -974,7 +1010,8 @@ MapMenuModes:
         .byte   $1D
         .byte   $1F
         .byte   $21
-; Scent menu: set wScentView, and redraw the overview scent layer if in the overview
+; Scent menu: wScentView = choice (0 hide, black nest, red nest, black trail, red trail).
+; In the overview also redraws the label and population panel.
 MenuBar_Scent:  ldx     #$0805
         ldy     #$87C9
         lda     #$0D
@@ -985,7 +1022,7 @@ MenuBar_Scent:  ldx     #$0805
 ; ----------------------------------------------------------------------------
 @chosen:  lda     z:UIDP(wMenuCursor)
         sta     a:ABS16(wScentView)
-        lda     a:ABS16(wPlayActive)
+        lda     a:ABS16(wInCloseUp)
         beq     @drawLabel
         rts
 
@@ -995,7 +1032,7 @@ MenuBar_Scent:  ldx     #$0805
         rts
 
 ; ----------------------------------------------------------------------------
-; Info menu: switch wMainMode to $24 or $26 for the chosen info screen
+; Info menu: Behavior -> mode $24, Caste -> mode $26 (both GM_ControlPanel).
 MenuBar_Info:  ldx     #$0A05
         ldy     #$8809
         lda     #$0A
@@ -1013,7 +1050,7 @@ MenuBar_Info:  ldx     #$0A05
         rts
 
 ; ----------------------------------------------------------------------------
-; Game menu: dispatch Save/Quit through GameMenuHandlers
+; Game menu: Save Game / Main Menu through GameMenuHandlers.
 MenuBar_Game:  ldx     #$0C05
         ldy     #$881D
         lda     #$0A
@@ -1033,7 +1070,13 @@ MenuBar_Game:  ldx     #$0C05
 GameMenuHandlers:  .addr   GameMenu_Save
         .addr   GameMenu_Quit
 ; ----------------------------------------------------------------------------
-; Save the game: confirm, run the sim until the task is idle, write the save (retry/second slot), show the result
+; Save Game. Outside the Full Game shows "Can't save during game." Otherwise asks to confirm, runs the
+; sim at speed 1 until it parks (wSimTaskState 1 -> 2), and refuses ("can't save now") once wEndFlags
+; is set. Else plays music $10, shows "Saving..." with the save actors and writes the yard
+; (Far_SaveWriteYard). A result of $FF means "Save data is too big. Summarize?"; after the Yes/No
+; menu it writes the summarized save (Far_SaveWriteYard2), "Sorry, can't save." if that fails too.
+; A good write is followed by SaveRecordToSram.
+; Preserves wTaskSliceReload/Counter and wTaskCount (pushed); restores the music.
 GameMenu_Save:  lda     a:ABS16(wGameMode)
         cmp     #$02
         beq     @fullGame
@@ -1142,6 +1185,7 @@ GameMenu_Save:  lda     a:ABS16(wGameMode)
         ldy     #$8868
         lda     #$10
         jsr     OpenTextBox
+; the answer is never read: Yes and No both summarize (see bugs_and_glitches.md)
 @confirmLoop:  ldx     #$1014
         ldy     #$8889
         lda     #$06
@@ -1186,11 +1230,11 @@ GameMenu_Save:  lda     a:ABS16(wGameMode)
 @quietSave:  jsr     SaveRecordToSram
 @saved:  bra     GameMenu_Save_RestoreMusic
 @quietSave2:  jsr     SaveRecordToSram
-; Tail entry: clear wSimTaskState and restore the pushed music
+; Tail entry: clear wSimTaskState and restore the pushed music.
 GameMenu_Save_RestoreMusic:  stz     a:ABS16(wSimTaskState)
         pla
         jsl     f:PlayMusic
-; Tail entry: restore the pushed wTaskCount and task-slice counters
+; Tail entry: restore the pushed wTaskCount and task-slice counters.
 GameMenu_Save_Restore:  jsr     WaitFrame
         ply
         sty     a:ABS16(wTaskCount)
@@ -1201,7 +1245,7 @@ GameMenu_Save_Restore:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
-; Quit confirm: set wMainMode=$16, silence the APU, and wait for the ports to clear
+; Main Menu: on Yes, wMainMode=$16 (GM_MainMenu); zero the APU ports and wait until the SPC echoes 0.
 GameMenu_Quit:  ldx     #$0C05
         ldy     #$88D7
         lda     #$0E
@@ -1229,8 +1273,9 @@ GameMenu_Quit:  ldx     #$0C05
         rts
 
 ; ----------------------------------------------------------------------------
-; Edit/tools menu (choices depend on wGameMode): dispatch through EditMenuHandlers
-MenuBar_Edit:  lda     a:ABS16(wGameMode)
+; Records menu (House / History / Status) through EditMenuHandlers. Outside the Full Game
+; (wGameMode != 1... (?) the scenario menu) House is left out and the choice is shifted by one.
+MenuBar_Records:  lda     a:ABS16(wGameMode)
         cmp     #$01
         beq     @scenarioMenu
         ldx     #$0D05
@@ -1259,30 +1304,30 @@ MenuBar_Edit:  lda     a:ABS16(wGameMode)
         asl     a
         tax
         jmp     (EditMenuHandlers,x)
-; Jump table: wMainMode switches $28/$2A/$2C
-EditMenuHandlers:  .addr   EditMenu_Mode28
-        .addr   EditMenu_Mode2A
-        .addr   EditMenu_Mode2C
+; Jump table: House ($28), History ($2A, GM_Evaluation), Status ($2C)
+EditMenuHandlers:  .addr   EditMenu_House
+        .addr   EditMenu_History
+        .addr   EditMenu_Status
 ; ----------------------------------------------------------------------------
-; Set wMainMode=$28
-EditMenu_Mode28:  lda     #$28
+; wMainMode = $28 (GM_House_Init)
+EditMenu_House:  lda     #$28
         sta     z:UIDP(wMainMode)
         rts
 
 ; ----------------------------------------------------------------------------
-; Set wMainMode=$2A
-EditMenu_Mode2A:  lda     #$2A
+; wMainMode = $2A (GM_Evaluation_Init: the history graphs)
+EditMenu_History:  lda     #$2A
         sta     z:UIDP(wMainMode)
         rts
 
 ; ----------------------------------------------------------------------------
-; Set wMainMode=$2C
-EditMenu_Mode2C:  lda     #$2C
+; wMainMode = $2C (GM_Status_Init)
+EditMenu_Status:  lda     #$2C
         sta     z:UIDP(wMainMode)
         rts
 
 ; ----------------------------------------------------------------------------
-; Options menu: dispatch through OptionsMenuHandlers
+; Options menu: Sound / mouse speed / Speed through OptionsMenuHandlers.
 MenuBar_Options:  ldx     #$0E05
         ldy     #$892C
         lda     #$05
@@ -1297,12 +1342,13 @@ MenuBar_Options:  ldx     #$0E05
         asl     a
         tax
         jmp     (OptionsMenuHandlers,x)
-; Jump table: Sound, $81 option, Speed
+; Jump table: Sound, mouse speed, Speed
 OptionsMenuHandlers:  .addr   OptionsMenu_Sound
-        .addr   OptionsMenu_SetOption81
+        .addr   OptionsMenu_MouseSpeed
         .addr   OptionsMenu_Speed
 ; ----------------------------------------------------------------------------
-; Sound submenu: turn music (wMusicEnabled) or SFX (wSfxEnabled x3) on or off
+; Sound submenu: Music or SFX, then On/Off. Music off zeroes APUIO0, on replays wMusicCommand.
+; SFX sets all three wSfxEnabled channels. Cancel in the On/Off menu goes back to the first menu.
 OptionsMenu_Sound:  ldx     #$0E05
         ldy     #$8945
         lda     #$05
@@ -1340,8 +1386,8 @@ OptionsMenu_Sound:  ldx     #$0E05
         rts
 
 ; ----------------------------------------------------------------------------
-; Submenu writing the chosen item to $81 (set to 1 in GM_BuildMap)
-OptionsMenu_SetOption81:  ldx     #$0E05
+; Mouse speed submenu: wMouseSpeedSetting = choice.
+OptionsMenu_MouseSpeed:  ldx     #$0E05
         ldy     #$8961
         lda     #$06
         jsr     RunMenu
@@ -1354,7 +1400,8 @@ OptionsMenu_SetOption81:  ldx     #$0E05
         rts
 
 ; ----------------------------------------------------------------------------
-; Speed submenu: show the current speed; set wSimSpeed and wTaskCount=6, or pause (choice 4)
+; Speed submenu: shows the current speed (Fast/Medium/Slow/Paused) then sets it. Choices 1-3 set
+; wSimSpeed(+Counter) and wTaskCount=6; choice 4 pauses (StopTicker, wTaskCount=4).
 OptionsMenu_Speed:  jsr     WaitFrame
         lda     a:ABS16(wMenuPalette)
         sta     z:UIDP(wTextAttr)
@@ -1401,7 +1448,7 @@ OptionsMenu_Speed:  jsr     WaitFrame
 @done:  rts
 
 ; ----------------------------------------------------------------------------
-; Toggle pause (wTaskCount 4 and 6), play SFX $30, and clear wPauseRequest
+; Toggle pause: wTaskCount 6 -> 4 (and StopTicker) or 4 -> 6. Beeps (SFX $30), clears wPauseRequest.
 TogglePause:  lda     a:ABS16(wTaskCount)
         cmp     #$04
         beq     @paused
@@ -1417,7 +1464,7 @@ TogglePause:  lda     a:ABS16(wTaskCount)
         rts
 
 ; ----------------------------------------------------------------------------
-; Set wNmiVramJob to $0D (map view) or $0C (other views) and wait a frame
+; wNmiVramJob = $0D in the overview loop ($1C), else $0C; then wait a frame.
 RestoreViewVramJob:  lda     z:UIDP(wMainMode)
         cmp     #$1C
         bne     @otherView
@@ -1429,7 +1476,9 @@ RestoreViewVramJob:  lda     z:UIDP(wMainMode)
         rts
 
 ; ----------------------------------------------------------------------------
-; Close-up: scroll $0C/$0D at the cursor screen edges or on L/R+dpad, then redraw (ClampSurfaceTileScroll/SetScrollFromSurfaceTiles)
+; Close-up: a cursor at a screen edge (8 px from the edge) is pushed back and the view scrolls one cell.
+; With the pad, L or R + dpad scrolls directly (DpadScrollDX/DY). Clamps, then wSpriteScroll from tiles.
+; Changes: wCursorX/Y, wSurfaceScrollX/Y, wSpriteScrollX/Y.
 CloseUp_ScrollCursor:  lda     #$08
         cmp     z:UIDP(wCursorY)
         bcc     @notTop
@@ -1483,7 +1532,7 @@ CloseUp_ScrollCursor:  lda     #$08
         rts
 
 ; ----------------------------------------------------------------------------
-; Dpad nibble -> X scroll delta
+; JOY1H low nibble (R L D U... bit0 right, bit1 left) -> X scroll delta
 DpadScrollDX:
         .byte   $00
         .byte   $01
@@ -1519,7 +1568,7 @@ DpadScrollDY:
         .byte   $00
         .byte   $00
         .byte   $00
-; Black-nest: scroll $0E/$0F at the cursor edges or on L/R+dpad, then redraw (ClampBlackNestTileScroll/SetScrollFromBlackNestTiles)
+; As CloseUp_ScrollCursor for the black nest scroll; clamps once at the end.
 BlackNest_ScrollCursor:  lda     #$08
         cmp     z:UIDP(wCursorY)
         bcc     @notTop
@@ -1569,7 +1618,7 @@ BlackNest_ScrollCursor:  lda     #$08
         rts
 
 ; ----------------------------------------------------------------------------
-; Red-nest: scroll $10/$11 at the cursor edges or on L/R+dpad, then redraw (ClampRedNestTileScroll/SetScrollFromRedNestTiles)
+; As CloseUp_ScrollCursor for the red nest scroll; clamps once at the end.
 RedNest_ScrollCursor:  lda     #$08
         cmp     z:UIDP(wCursorY)
         bcc     @notTop
@@ -1619,7 +1668,8 @@ RedNest_ScrollCursor:  lda     #$08
         rts
 
 ; ----------------------------------------------------------------------------
-; If $02B5 is set and Yellow is alive: center on Yellow and switch wMainMode to Yellow's layer view
+; If wFollowYellowPending and the yellow ant is alive: centre on it and switch to the close-up of
+; its layer (YellowLayerViewHandlers). Clears wFollowYellowPending.
 FollowYellowLayer:  lda     a:ABS16(wFollowYellowPending)
         bne     @pending
         rts
@@ -1644,7 +1694,7 @@ YellowLayerViewHandlers:  .addr   FollowYellow_None
         .addr   FollowYellow_BlackNest
         .addr   FollowYellow_RedNest
 ; ----------------------------------------------------------------------------
-; Switch to the surface close-up ($1D) unless already in $1E
+; Go to the surface close-up (mode $1D) unless already there.
 FollowYellow_Surface:  lda     z:UIDP(wMainMode)
         cmp     #$1E
         bne     @switchView
@@ -1656,12 +1706,12 @@ FollowYellow_Surface:  lda     z:UIDP(wMainMode)
         lda     #$00
         sta     a:ABS16(wOverviewKind)
         lda     #$01
-        sta     a:ABS16(wPlayActive)
+        sta     a:ABS16(wInCloseUp)
 ; No-op (layer 0)
 FollowYellow_None:  rts
 
 ; ----------------------------------------------------------------------------
-; Switch to the black nest ($1F) unless already in $20
+; Go to the black nest close-up (mode $1F) unless already there.
 FollowYellow_BlackNest:  lda     z:UIDP(wMainMode)
         cmp     #$20
         bne     @switchView
@@ -1673,11 +1723,11 @@ FollowYellow_BlackNest:  lda     z:UIDP(wMainMode)
         lda     #$01
         sta     a:ABS16(wOverviewKind)
         lda     #$01
-        sta     a:ABS16(wPlayActive)
+        sta     a:ABS16(wInCloseUp)
         rts
 
 ; ----------------------------------------------------------------------------
-; Switch to the red nest ($21) unless already in $22
+; Go to the red nest close-up (mode $21) unless already there.
 FollowYellow_RedNest:  lda     z:UIDP(wMainMode)
         cmp     #$22
         bne     @switchView
@@ -1689,18 +1739,18 @@ FollowYellow_RedNest:  lda     z:UIDP(wMainMode)
         lda     #$02
         sta     a:ABS16(wOverviewKind)
         lda     #$01
-        sta     a:ABS16(wPlayActive)
+        sta     a:ABS16(wInCloseUp)
         rts
 
 ; ----------------------------------------------------------------------------
-; Center all three view scrolls on Yellow (only the one for its layer applies)
+; Centre the view of the yellow ant's layer on it (each helper returns at once on other layers).
 CenterOnYellow:  jsr     CenterOnYellow_Surface
         jsr     CenterOnYellow_BlackNest
         jsr     CenterOnYellow_RedNest
         rts
 
 ; ----------------------------------------------------------------------------
-; If Yellow is on the surface: scroll $0C/$0D to Yellow-(8,6), redraw, and place the cursor
+; Yellow on the surface: scroll = its cell - (8,6), clamped; then PlaceCursorOnYellow.
 CenterOnYellow_Surface:  lda     a:ABS16(wYellowLayer)
         cmp     #$01
         beq     @onLayer
@@ -1723,7 +1773,7 @@ CenterOnYellow_Surface:  lda     a:ABS16(wYellowLayer)
         rts
 
 ; ----------------------------------------------------------------------------
-; If Yellow is in the black nest: scroll $0E/$0F to Yellow-(8,6), redraw, and place the cursor
+; Yellow in the black nest: scroll = its cell - (8,6), clamped; then PlaceCursorOnYellow.
 CenterOnYellow_BlackNest:  lda     a:ABS16(wYellowLayer)
         cmp     #$02
         beq     @onLayer
@@ -1746,7 +1796,7 @@ CenterOnYellow_BlackNest:  lda     a:ABS16(wYellowLayer)
         rts
 
 ; ----------------------------------------------------------------------------
-; If Yellow is in the red nest: scroll $10/$11 to Yellow-(8,6), redraw, and place the cursor
+; Yellow in the red nest: scroll = its cell - (8,6), clamped; then PlaceCursorOnYellow.
 CenterOnYellow_RedNest:  lda     a:ABS16(wYellowLayer)
         cmp     #$03
         beq     @onLayer
@@ -1769,9 +1819,10 @@ CenterOnYellow_RedNest:  lda     a:ABS16(wYellowLayer)
         rts
 
 ; ----------------------------------------------------------------------------
-; A/B=scroll X/Y: in the close-up of Yellow's layer, set wCursorX/Y to Yellow's screen position
+; In: A = scroll X, B = scroll Y. In a close-up of the yellow ant's layer, put the cursor on it:
+; cursor = (cell - scroll)*16 + 8. Uses wScratch65.
 PlaceCursorOnYellow:  sta     z:UIDP(wScratch65)
-        lda     a:ABS16(wPlayActive)
+        lda     a:ABS16(wInCloseUp)
         bne     @closeUp
         rts
 
@@ -1808,7 +1859,9 @@ PlaceCursorOnYellow:  sta     z:UIDP(wScratch65)
         rts
 
 ; ----------------------------------------------------------------------------
-; On a map-view click (pad button or mouse), set the surface/black/red scroll from the cursor and select wOverviewKind
+; Overview click (pad A or left mouse): set the scroll of the layer under the cursor. The map starts
+; at y=$20 and has 2 px per cell; in the nest overview the left half is the black nest, the right half
+; the red one (also sets wOverviewKind 1/2).
 MapView_ClickJump:  lda     a:ABS16(wMouseConnected)
         bne     @mouse
         lda     JOY1L
@@ -1817,6 +1870,7 @@ MapView_ClickJump:  lda     a:ABS16(wMouseConnected)
         rts
 
 ; ----------------------------------------------------------------------------
+        ; unreachable
         bra     @clicked
 @mouse:  lda     a:ABS16(wMouseButtonsHeld)
         cmp     #$01
@@ -1882,8 +1936,8 @@ MapView_ClickJump:  lda     a:ABS16(wMouseConnected)
         rts
 
 ; ----------------------------------------------------------------------------
-; Set wMainMode for leaving the map view: $1B overview or $1D+2*wOverviewKind close-up
-MapView_SetExitMode:  lda     a:ABS16(wPlayActive)
+; wMainMode = $1B (overview) or $1D + 2*wOverviewKind (that layer's close-up init), by wInCloseUp.
+MapView_SetExitMode:  lda     a:ABS16(wInCloseUp)
         bne     @closeUp
         lda     #$1B
         bra     @setMode
@@ -1895,13 +1949,13 @@ MapView_SetExitMode:  lda     a:ABS16(wPlayActive)
         rts
 
 ; ----------------------------------------------------------------------------
-; Clear wNmiVramJob and stop task slot 4 before a menu
+; Before a menu: no NMI VRAM job, sim task stopped.
 PauseForMenu:  stz     z:UIDP(wNmiVramJob)
         stz     a:ABS16(wTaskActive+4)
         rts
 
 ; ----------------------------------------------------------------------------
-; Restore the VRAM job, wait for buttons to be released, and restart the sim (task slot 4)
+; After a menu: restore the VRAM job, wait for all buttons up, restart the sim task.
 ResumeAfterMenu:  jsr     WaitFrame
         jsr     RestoreViewVramJob
         jsr     WaitButtonsReleased

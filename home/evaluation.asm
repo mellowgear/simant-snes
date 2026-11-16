@@ -1,5 +1,6 @@
 ; Status/history and evaluation screens (modes $2A-$2D).
-; mode $2C: status/history screen
+; mode $2C: Status screen. Shows colony energy, black food share, eggs hatched % and fights
+; "won" %, plus (Full Game) black and red share of the 49 yard sections. Music $12.
 GM_Status_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -68,6 +69,8 @@ GM_Status_Init:  jsr     DisableNmi
         jsr     EnableNmi
         lda     #$28
         sta     z:UIDP(wTextAttr)
+; Eggs hatched = (laid - lost) / laid. "Fights won" = wStatBlackKilled / all killed,
+; i.e. the black LOSS share (FightWinner bumps the loser's counter; see bugs_and_glitches.md). No zero-total guard.
         lda     #$00
         xba
         lda     f:wBlackColonyEnergy
@@ -198,14 +201,15 @@ PercentOf32:  phx
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $2D
+; mode $2D: wait for A/B, then back to the play view it came from.
 GM_Status:  jsr     WaitAOrB
         jsr     MapView_SetExitMode
         jsr     StopMusicAndFadeOutMosaic
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $2A: evaluation menu
+; mode $2A: History graph screen. Bitmap BG1 for the graphs, 12 menu items with hotspots;
+; items already in wGraphSlots are coloured and plotted.
 GM_Evaluation_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -261,9 +265,9 @@ GM_Evaluation_Init:  jsr     DisableNmi
         sta     z:UIDP(wTextMapHigh)
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         lda     #$02
         sta     z:UIDP(wDpadCursorSpeed)
         lda     #ACTOR_KIND_MENU_HOTSPOTS
@@ -308,7 +312,7 @@ GM_Evaluation_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $2B
+; mode $2B: B / right click = item $0B (exit); $0A clears all graphs; others toggle a slot.
 GM_Evaluation:  jsr     WaitFrame
         lda     a:ABS16(wMouseConnected)
         bne     @mouse
@@ -541,7 +545,8 @@ EraseSelectedGraphs:  lda     #$03
         rts
 
 ; ----------------------------------------------------------------------------
-; plot history graph $72 from $7F:F6D7 ring buffer (needs >=2 samples)
+; Plot history item wCurrentMessage: 64-word ring at $7F:F6D7 + item*$80, the last
+; wHistoryCount samples. Values clamp to 255; y = $9F - v/2, x steps 4 px. Needs 2+ samples.
 PlotHistoryGraph:  lda     f:wHistoryCount
         cmp     #$02
         bcs     @enoughSamples

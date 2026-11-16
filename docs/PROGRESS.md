@@ -41,3 +41,45 @@ status: todo / headers / done
 - engine/hazards/yard.asm: done
 - engine/fullgame/save.asm: done
 - engine/fullgame/sections.asm: done
+- home/audio.asm: done
+- home/control_panel.asm: done
+- home/encyclopedia.asm: done
+- home/evaluation.asm: done
+- home/game_over.asm: done
+- home/header.asm: done
+- home/init.asm: done
+- home/main_loop.asm: done
+- home/main_menu.asm: done
+- home/menu.asm: done
+- home/messages.asm: done
+- home/mouse.asm: done
+- home/nmi.asm: done
+- home/ppu.asm: done
+- home/scenario_select.asm: done
+- home/sound_test.asm: done
+- home/symbols.asm: done
+- home/view_setup.asm: done
+- home/wait.asm: done
+- home/wipe.asm: done
+- home/house.asm: done
+- home/overview.asm: done
+- home/play_views.asm: done
+- home/text.asm: done
+- home/video.asm: done
+- engine/ui/actor_procs_1.asm: done
+- engine/ui/actor_procs_2.asm: done
+- engine/ui/actor_procs_3.asm: done
+- engine/ui/actor_util.asm: done
+- engine/ui/actors.asm: done
+- engine/ui/bitmap.asm: done
+- engine/ui/filler_8657.asm: done
+- engine/ui/text.asm: done
+- engine/ui/tutorial.asm: done
+- engine/movie/cutscenes.asm: done
+
+## Docs
+
+- docs/architecture.md: done
+- docs/formats.md: done
+- docs/sim.md: done
+- docs/video.md: done

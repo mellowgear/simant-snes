@@ -1,4 +1,10 @@
 ; Message queue, text boxes and event popups.
+
+; Called by the play views: run the ticker, then pop one message from the 32-entry ring
+; wMessageQueue and show it. The sim task (slot 4) is paused while it shows.
+; Message $41: a black-ant yellow ant (kind $10) gets message $4C instead; otherwise the
+; reborn-as menu (no cancel) sets wYellowKind, then EVENT_REBORN.
+; Out: carry set = a message was shown.
 MessageQueue_Pop:
         jsr     UpdateTicker
         ldx     a:ABS16(wMessageQueueRead)
@@ -47,6 +53,8 @@ YellowRebornKindTable:
         .byte   $10
         .byte   $30
         .byte   $20
+
+; A = message id: wCurrentMessage = A, dispatch ShowMessageJumpTable[A/16].
 ShowMessage:
         sta     z:UIDP(wCurrentMessage)
         xba
@@ -58,7 +66,8 @@ ShowMessage:
         and     #$FE
         tax
         jmp     (ShowMessageJumpTable,x)
-; ShowMessage handlers by message id / 32
+; ShowMessage handlers by message id / 16: $00-$1F encyclopedia pages, $20-$3F text boxes,
+; $40-$4F event popups, $60-$6F ticker, $80-$BF tutorial boxes; the rest do nothing.
 ShowMessageJumpTable:  .addr   ShowEncyclopediaPicture
         .addr   ShowEncyclopediaPicture
         .addr   ShowTextBoxMessage
@@ -80,7 +89,7 @@ ShowMessageJumpTable:  .addr   ShowEncyclopediaPicture
 ShowMessage_None:  rts
 
 ; ----------------------------------------------------------------------------
-; Play sfx and show popup text box for message $40-$7F &$1F, wait
+; Message $20-$3F: play its TextBoxMessageSfx, open TextBoxTable[id & $1F], wait 10 s or a button.
 ShowTextBoxMessage:  lda     a:ABS16(wMenuPalette)
         sta     z:UIDP(wTextAttr)
         lda     #$00
@@ -169,6 +178,10 @@ TextBoxMessageSfx:
         .byte   $54
         .byte   $54
         .byte   $54
+; Message $40-$4F: event popup (wEventPopupIndex = id & $0F) with its sfx. With wPanelOpen,
+; a big box plus picture (NMI jobs $1F/$20 load its map and palette), else a small box.
+; Close-up and nest views (modes $1D-$21) also update the status bar. Waits 10 s or a button; in
+; nest view A (mode $20) an event with flags 0 re-runs its setup (mode $1F).
 ShowEventPopup:
         lda     a:ABS16(wMenuPalette)
         sta     z:UIDP(wTextAttr)
@@ -344,7 +357,8 @@ EventPopupFlags:
         .byte   $03
         .byte   $03
         .byte   $00
-; Start scrolling ticker text for message $C0-$DF (pops caller frame)
+; Message $60-$6F: start the ticker (unless it already shows this text), then resume the sim
+; task and return carry clear straight to MessageQueue_Pop's caller (drops one frame).
 StartTickerMessage:  jsr     IsTickerMessageActive
         bcs     @alreadyActive
         sty     z:UIDP(wTickerText)
@@ -417,7 +431,8 @@ TickerTextPtrs:
         .byte   $B1
         .byte   $7A
         .byte   $B1
-; Per-frame ticker update: scroll text, or show hint/task-full text
+; Per frame: with wTaskCount = 4 (no sim task yet) a fixed text; no ticker: the view hint;
+; else every wTickerSpeed+1 frames scroll a 16-char window over the 32-char text, 64 steps.
 UpdateTicker:  lda     a:ABS16(wTaskCount)
         cmp     #$04
         bne     @notTaskFull
@@ -485,7 +500,7 @@ StopTicker:  stz     z:UIDP(wTickerActive)
         rts
 
 ; ----------------------------------------------------------------------------
-; Draw fixed ticker text when wTaskCount is 4
+; Fixed ticker text ($B17A) while only MainLoop exists (wTaskCount = 4) (?)
 DrawTickerTaskFull:  lda     a:ABS16(wMenuPalette)
         sta     z:UIDP(wTextAttr)
         jsr     GetTickerPos
@@ -525,7 +540,7 @@ DrawTickerHint:  lda     a:ABS16(wMenuPalette)
         rts
 
 ; ----------------------------------------------------------------------------
-; Show tutorial text box for message $100+ and wait for A/B
+; Message $80-$BF: tutorial box TutorialTextPointers[id & $3F], wait for A/B and release.
 ShowTutorialMessage:  lda     a:ABS16(wMenuPalette)
         sta     z:UIDP(wTextAttr)
         lda     #$00
@@ -544,7 +559,8 @@ ShowTutorialMessage:  lda     a:ABS16(wMenuPalette)
 
 ; ----------------------------------------------------------------------------
 .include "data/text/tutorial_pointers.asm"
-; Decompress encyclopedia picture and wrapped text for page $72
+; Message $00-$1F: encyclopedia page. LZSS the picture to $7E:2000 (NMI jobs $21-$23),
+; load its palette row, print the page text into the bitmap, BG3 scrolled to the top.
 ShowEncyclopediaPicture:  lda     #$00
         xba
         lda     z:UIDP(wCurrentMessage)

@@ -6,13 +6,13 @@ ACTOR_KIND        = $00 ; 0 = free slot; index into ActorHandlerTable
 ACTOR_STATE       = $01 ; step of the handler's state machine
 ACTOR_X           = $02 ; [2] screen x
 ACTOR_Y           = $04 ; [2] screen y
-ACTOR_HEIGHT      = $06 ; shadow offset: DrawActorSprite draws a second sprite $44 px down-right
+ACTOR_HEIGHT      = $06 ; shadow offset: DrawActorDirFrame also draws a palette-2 sprite this many px down-right
 ACTOR_VX          = $07 ; [2] x velocity, 8.8 (SetActorVelocity from ACTOR_DIR)
 ACTOR_VY          = $09 ; [2] y velocity, 8.8
-ACTOR_0B          = $0B
-ACTOR_FRAMES      = $0C ; [2] frame table pointer (SpriteFramePtrs[kind])
-ACTOR_FRAME       = $0E ; frame index into ACTOR_FRAMES
-ACTOR_BANK        = $0F ; bank of the frame data (SpriteFrameBanks[kind]); bit 7 = flipped
+ACTOR_TURNS          = $0B
+ACTOR_TILE      = $0C ; [2] frame table pointer (SpriteKindTiles[kind])
+ACTOR_FRAME       = $0E ; animation frame: added to ACTOR_TILE (DrawActor) or row of a frame table (DrawActorDirFrame)
+ACTOR_ATTR        = $0F ; sprite attributes >>1 (SpriteKindAttrs[kind]): bit 7 large size, 6 v-flip, 5 h-flip, 4-3 priority, 2-0 palette
 ACTOR_TIMER       = $10 ; countdown for the current state
 ACTOR_XFRAC       = $11 ; x fraction, MoveActor wraps x to $7FF
 ACTOR_YFRAC       = $12 ; y fraction, y wraps to $3FF
@@ -41,7 +41,7 @@ ACTOR_KIND_BLUE_BUTTERFLY               = $10
 ACTOR_KIND_HORNET                  = $11
 ACTOR_KIND_STINK_BUG               = $12
 ACTOR_KIND_LADYBUG                 = $13
-ACTOR_KIND_SCENT_FOLLOWER          = $14
+ACTOR_KIND_SCENT_ERASER          = $14
 ACTOR_KIND_WHITE_BUTTERFLY          = $15
 ACTOR_KIND_DANDELION_SEED     = $16
 ACTOR_KIND_FIREFLY                 = $17

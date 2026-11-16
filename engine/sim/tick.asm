@@ -160,7 +160,7 @@ TallyStateGroups:
         jsl     ::Bank03::RedLeader_Spawn
 TallyStateGroups_Done:  rtl
 ; Drains both colony energies by one (black only while $7F:EB4C is 0) and checks the surface food.
-; Then refills food: if wSurfaceFood < wFoodRefillFloor, scatter a food cluster (Sim_ScatterFoodCluster).
+; Then refills food: if wSurfaceFood < wFoodRefillFloor, scatter a food cluster (Sim_ScatterAntsCluster).
 ColonyEnergyTick:
         ; energy floors at 0
         lda     a:ABS16(wBlackEnergyDrainOff)
@@ -178,7 +178,7 @@ ColonyEnergyTick_RedDone:  lda     a:ABS16(wSurfaceFood)
         bcs     ColonyEnergyTick_Done
 ColonyEnergyTick_ScatterFood:  lda     #$0096
         ldx     #$0001
-        jsl     ::Bank03::Sim_ScatterFoodCluster
+        jsl     ::Bank03::Sim_ScatterAntsCluster
         lda     a:ABS16(wLevelFoodRefillFloor)
         sta     a:ABS16(wFoodRefillFloor)
 ColonyEnergyTick_Done:  rtl

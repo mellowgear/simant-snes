@@ -118,7 +118,7 @@ NestB_DigCell_SumYDone:  lda     a:ABS16(wBlackDugCells)
         jsl     MapIndex64
         sep     #$20
         .a8
-        lda     #$14
+        lda     #NEST_CROSSING
         sta     a:ABS16(wBlackNestTerrain),x
         rep     #$20
         .a16
@@ -134,7 +134,7 @@ NestB_DigCell_SumYDone:  lda     a:ABS16(wBlackDugCells)
         jsl     MapIndex64
         sep     #$20
         .a8
-        lda     #$14
+        lda     #NEST_CROSSING
         sta     a:ABS16(wRedNestTerrain),x
         rep     #$20
         ; re-tile the 4 neighbours and refresh the exit gradient

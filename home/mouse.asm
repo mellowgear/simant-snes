@@ -1,4 +1,6 @@
 ; SNES mouse detection and reading.
+
+; Nintendo's mouse BIOS credit strings, never read.
 MouseBiosString:
         .byte   $53
         .byte   $54
@@ -32,7 +34,10 @@ ReadMousePorts:  lda     HVBJOY
         rts
 
 ; ----------------------------------------------------------------------------
-; X = port, A = JOYxL: detect mouse signature, reset or update state
+; X = port, A = JOYxL. Signature nibble %0001 = mouse. No mouse: clear that port's state.
+; First frame seen only sets wMouseConnected; later frames clock 16 more bits from JOYSERx
+; (Y delta then X delta, sign+magnitude), scale them by wMouseSpeedSetting, and update
+; wMouseButtonsHeld (bit0 left, bit1 right), Pressed (new this frame) and Prev.
 UpdateMousePort:  sta     a:ABS16(wMouseButtonsHeld),x
         and     #$0F
         cmp     #$01
@@ -79,24 +84,27 @@ UpdateMousePort:  sta     a:ABS16(wMouseButtonsHeld),x
         rts
 
 ; ----------------------------------------------------------------------------
-; rotate mouse speed bits while $69 counter nonzero
+; If wScratch69 != 0, double both deltas (sign bit kept); always dec wScratch69. Called twice,
+; so speed setting 0 = x1, 1 = x2, 2+ = x4. A magnitude of $40+ overflows into the sign.
 RotateMouseSpeedBits:  lda     z:UIDP(wScratch69)
         beq     @decCounter
         lda     a:ABS16(wMouseDeltaX),x
         asl     a
-        bcc     @noCarryY
+        bcc     @storeX
         ora     #$80
-@noCarryY:  sta     a:ABS16(wMouseDeltaX),x
+@storeX:  sta     a:ABS16(wMouseDeltaX),x
         lda     a:ABS16(wMouseDeltaY),x
         asl     a
-        bcc     @noCarryX
+        bcc     @storeY
         ora     #$80
-@noCarryX:  sta     a:ABS16(wMouseDeltaY),x
+@storeY:  sta     a:ABS16(wMouseDeltaY),x
 @decCounter:  dec     z:UIDP(wScratch69)
         rts
 
 ; ----------------------------------------------------------------------------
-; X = port: strobe mouse to step sensitivity until it matches target
+; X = port. Each strobe-while-latched steps the mouse's hardware sensitivity (0-2); read it
+; back from report bits 10-11 until it equals wMouseSpeedTarget, at most 256 tries.
+; Out: wMouseSpeedRead = sensitivity, or $80 if no mouse / never matched.
 CycleMouseSensitivity:  lda     a:ABS16(wMouseConnected),x
         beq     @notConnected
         ldy     #$0100
@@ -135,6 +143,7 @@ CycleMouseSensitivity:  lda     a:ABS16(wMouseConnected),x
 @done:  rts
 
 ; ----------------------------------------------------------------------------
+; never read
 MouseBiosString2:
         .byte   $4D
         .byte   $4F
@@ -190,7 +199,10 @@ MouseBiosString2:
         .byte   $49
         .byte   $4F
         .byte   $53
-; render next of 8 overview-map strips ($B0) into bitmap buffer
+; Advance wOverviewStrip (0-7) and draw that 8-row strip of the overview map into the
+; $7E:$3000 bitmap, then queue NMI job strip+1 to upload it. Each 2bpp pixel pair comes from
+; OverviewCellColour over the 128-wide, scent and 64-wide cell maps (two passes of four
+; 32-cell groups (?)). RAM changed: wOverviewStrip, wNmiVramJob, wCellX/Y, wOverview*.
 DrawOverviewStrip:  lda     z:UIDP(wOverviewStrip)
         inc     a
         and     #$07
@@ -358,7 +370,7 @@ DrawOverviewStrip:  lda     z:UIDP(wOverviewStrip)
 @done:  rts
 
 ; ----------------------------------------------------------------------------
-; OR colour $92 into [$B1],Y and next byte per bits of $BD
+; For the next two bits of wOverviewPixelBits, OR wOverviewColor into [wOverviewDest]+Y and +Y+1.
 PlotOverviewPixelPair:  lsr     z:UIDP(wOverviewPixelBits)
         bcc     @secondPixel
         lda     [wOverviewDest-$7E0100],y

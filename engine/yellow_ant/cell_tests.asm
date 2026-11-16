@@ -464,7 +464,7 @@ YA_ActAtCell:
         beq     @new_nest_failed
         jsl     YA_EnterNest
         lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         lda     #$0001
         sta     a:ABS16(wYAActAtCellResult)
         bra     @done

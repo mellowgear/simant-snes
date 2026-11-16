@@ -177,6 +177,7 @@ wBlackNestEntranceX          = $7FEE38 ; [2] black nest entrance x
 wBlackNestEntranceY          = $7FEE3A ; [2] black nest entrance y
 wRedNestEntranceX            = $7FEE3C ; [2] red nest entrance x
 wRedNestEntranceY            = $7FEE3E ; [2] red nest entrance y
+wTutorialMark                = $7FEE48 ; [2] tutorial step snapshot: yellow x+y or forager+digger ratios (moved/changed test); step $32 sets 1 if the yellow ant went to the red nest
 wMowerToggle                 = $7FEE4A ; [2] flips 0/1 at each script start; picks rect orientation
 wMowerEngineOn               = $7FEE4C ; [2] engine on (sound $42 on port 2)
 wMowerCutMask                = $7FEE4E ; [$10] 8 rows x 7 bits; Mower_TestCutMask tests and clears a bit; reset rows 3-7 = $7F
@@ -208,7 +209,7 @@ wMathProduct                 = $7FE722 ; [2] product/quotient low word (high wor
 wDivRemainder                = $7FE726 ; Div32by16
 wDivRemainderHi              = $7FE728 ; Div32by16
 wRandSum                     = $7FE72A ; [2] Rand_Step running sum
-wFullGameResetE73A           = $7FE73A ; [2] cleared by Sim_ResetFullGameState; write-only
+wTutorialDigTarget           = $7FE73A ; [2] tutorial steps 2-3: wBlackDugCells to reach (+2, then +10); cleared by Sim_ResetFullGameState
 wTotalTicks                  = $7FE73E ; [4] 32-bit tick count, cleared by Sim_ResetFullGameState; never read (?)
 wFullGameResetE740           = $7FE740 ; [2] cleared by Sim_ResetFullGameState; write-only
 wYellowFoundedNest           = $7FE744 ; [2] 1 once the yellow queen founds a new nest (YA_EnterNewNest); stops queen energy drain/new-spot placement

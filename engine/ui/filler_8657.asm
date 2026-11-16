@@ -1,7 +1,7 @@
 ; $04:8657-$8FFF: unreferenced filler. Alternating ~40-byte runs of dense ($AA/$AE/$BF/$EF...) and sparse
 ; ($00/$08/$20/$22/$80/$A0...) bytes: looks like uninitialised EPROM/RAM noise left in the image, not a
 ; table or graphics. Nothing reads it (checked: no label, no absolute or long address into $04:8657-$8FFF).
-UnknownData_8657:
+Filler_8657:
         .byte   $FA, $BA, $AB, $EE, $AE, $BA, $BE, $AA, $EF, $EF, $FF, $EF, $BE, $EA, $AE, $EB
         .byte   $AA, $AB, $EA, $AA, $BA, $FA, $BF, $FE, $BE, $AF, $AE, $BB, $FF, $AE, $EA, $EF
         .byte   $AE, $BA, $BB, $BE, $BB, $EA, $FE, $EE, $AF, $8A, $8A, $82, $00, $AA, $80, $2A

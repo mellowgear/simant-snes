@@ -1,5 +1,6 @@
 ; UI actor (sprite object) system: UpdateActors, SpawnActor, ActorHandlerTable.
-; run every live actor's handler (from NMI)
+; Run the handler of every live actor record ($0600 up to wActorsEnd, ACTOR_SIZE bytes each) with X = the
+; record and DB = $04, then trim wActorsEnd. Called once per frame (from the NMI task).
 UpdateActors:
         phb
         lda     #$04
@@ -34,7 +35,7 @@ UpdateActors:
         jsr     TrimActorHighWater
         plb
         rtl
-; lower $30 past trailing free slots
+; In: X = wActorsEnd. Lower wActorsEnd past trailing free slots (never below $0600).
 TrimActorHighWater:  rep     #$20
 @Loop:  .a16
         txa
@@ -59,10 +60,16 @@ TrimActorHighWater:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
+; Free all actors (wActorsEnd = $0600; the records themselves are not cleared).
 ResetActorSlots:
         ldy     #$0600
         sty     z:UIDP(wActorsEnd)
         rtl
+; ----------------------------------------------------------------------------
+; Put a new actor of kind A at (X, Y) in the first free slot ($0600-$0AFF). Clears height, state, frame
+; and timer; sets ACTOR_ATTR/ACTOR_TILE from SpriteKindAttrs/Ptrs[kind]; raises wActorsEnd if needed.
+; Out: X = the record. If all 64 slots are full nothing is spawned and X = $0B00.
+; Uses wSpriteX/Y/Tile as scratch.
 SpawnActor:
         stx     z:UIDP(wSpriteX)
         sty     z:UIDP(wSpriteY)
@@ -102,15 +109,15 @@ SpawnActor:
         xba
         lda     z:UIDP(wSpriteTile)
         tax
-        lda     SpriteFrameBanks,x
-        sta     ACTOR_BANK,y
+        lda     SpriteKindAttrs,x
+        sta     ACTOR_ATTR,y
         rep     #$20
         .a16
         txa
         asl     a
         tax
-        lda     SpriteFramePtrs,x
-        sta     ACTOR_FRAMES,y
+        lda     SpriteKindTiles,x
+        sta     ACTOR_TILE,y
         sep     #$20
         .a8
         tyx
@@ -147,7 +154,7 @@ ActorHandlerTable:
         .addr   ActorProc_11_Hornet ; $11
         .addr   ActorProc_12_StinkBug ; $12
         .addr   ActorProc_12_StinkBug ; $13
-        .addr   ActorProc_14_ScentFollower ; $14
+        .addr   ActorProc_14_ScentEraser ; $14
         .addr   ActorProc_10_Butterfly ; $15
         .addr   ActorProc_0A_RainbowBubble ; $16
         .addr   ActorProc_17_Firefly ; $17

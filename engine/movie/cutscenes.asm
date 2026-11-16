@@ -1,8 +1,11 @@
 ; Front-end cutscenes run as game modes (bank $00): Maxis logo, title, opening story ($04-$15),
 ; scenario win ($30-$35), Full Game ending ($36-$3B), lose ($3C-$3D), autumn, credits, The End ($3E-$43).
+; Pattern: an _Init mode loads graphics with the screen off, spawns the scene's actors, fades in and
+; steps wMainMode; the next mode shows captions / waits on wClockSeconds, fades out and steps again.
+; The actors (engine/ui/actor_procs_*) animate the scene; ACTOR_KIND_CUTSCENE_SKIP lets a button skip it.
 
 ; ----------------------------------------------------------------------------
-; mode $02: title screen (mountains, SimAnt logo, title ant)
+; mode $02: title screen (mountains, SimAnt logo, title ant); colour math adds BG3 (?) for the glow.
 GM_Title_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -54,7 +57,7 @@ GM_Title_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $03: wait, fade out
+; mode $03: hold the title 4 s, fade out, next mode.
 GM_Title_Wait:  lda     #$04
         jsr     WaitSeconds
         jsr     FadeOut
@@ -103,7 +106,7 @@ GM_MaxisLogo_Init:  stz     APUIO0
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $01
+; mode $01: hold the Maxis logo until wClockSeconds = 4, fade out, next mode.
 GM_MaxisLogo_FadeOut:  jsr     WaitFrame
         lda     z:UIDP(wClockSeconds)
         cmp     #$04
@@ -113,7 +116,8 @@ GM_MaxisLogo_FadeOut:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $32
+; mode $32: mating flight over the clouds: Mode 7 ground (WinMatingFlightGfx) with HDMA on M7A/M7D
+; (perspective) and COLDATA (sky gradient); actors: flying ant, male, clouds.
 GM_ScenarioWon_MatingFlight_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -125,9 +129,9 @@ GM_ScenarioWon_MatingFlight_Init:  jsr     DisableNmi
         lda     #^TitleTitleAntGfx
         ldy     #.loword(TitleTitleAntGfx)
         jsr     Decompress
-        ldy     #$D56A
+        ldy     #.loword(WinCloudsGfx)
         sty     a:ABS16(wDecompSource)
-        lda     #$16
+        lda     #^WinCloudsGfx
         sta     a:ABS16(wDecompSource+2)
         ldy     #$4000
         sty     a:ABS16(wDecompDest)
@@ -190,16 +194,16 @@ GM_ScenarioWon_MatingFlight_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $33
+; mode $33: scroll BG1 up and move the Mode 7 centre (M7Y = wPointY) one px a frame for 10 s, fade out.
 GM_ScenarioWon_MatingFlight:  jsr     WaitFrame
         lda     z:UIDP(wBG1VOfsShadow)
-        bne     LAE3C
+        bne     @noBorrow
         dec     z:UIDP(wBG1VOfsShadow+1)
-LAE3C:  dec     z:UIDP(wBG1VOfsShadow)
+@noBorrow:  dec     z:UIDP(wBG1VOfsShadow)
         lda     z:UIDP(wPointY)
-        bne     LAE44
+        bne     @noBorrow2
         dec     z:UIDP(wPointY+1)
-LAE44:  dec     z:UIDP(wPointY)
+@noBorrow2:  dec     z:UIDP(wPointY)
         lda     z:UIDP(wPointY)
         sta     M7Y
         lda     z:UIDP(wPointY+1)
@@ -212,6 +216,7 @@ LAE44:  dec     z:UIDP(wPointY)
         rts
 
 ; ----------------------------------------------------------------------------
+; HDMA channels 1-3: M7A and M7D (2 regs write-twice) and COLDATA, tables in bank $01.
 SetupMatingFlightHdma:  stz     HDMAEN
         lda     #$02
         sta     DMAP1
@@ -245,7 +250,7 @@ SetupMatingFlightHdma:  stz     HDMAEN
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $0C: title backdrop with actors
+; mode $0C: title backdrop (BG1 and BG2 scrolled 32 px down) for the flying-ant part of the story.
 GM_Story_TitleAnt_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -302,24 +307,25 @@ GM_Story_TitleAnt_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $0D
+; mode $0D: pan the backdrop up 32 px (one px per 3 frames), launch the title flying ant, then fade
+; the logo layer in via TS (?).
 GM_Story_TitleAnt:  lda     #$02
         jsr     WaitSeconds
         lda     #$1F
         sta     z:UIDP(wLoopCounter)
-LAF48:  jsr     WaitFrame
+@panLoop:  jsr     WaitFrame
         jsr     WaitFrame
         jsr     WaitFrame
         lda     z:UIDP(wBG1VOfsShadow)
-        bne     LAF57
+        bne     @noBorrow
         dec     z:UIDP(wBG1VOfsShadow+1)
-LAF57:  dec     z:UIDP(wBG1VOfsShadow)
+@noBorrow:  dec     z:UIDP(wBG1VOfsShadow)
         lda     z:UIDP(wBG2VOfsShadow)
-        bne     LAF5F
+        bne     @noBorrow2
         dec     z:UIDP(wBG2VOfsShadow+1)
-LAF5F:  dec     z:UIDP(wBG2VOfsShadow)
+@noBorrow2:  dec     z:UIDP(wBG2VOfsShadow)
         dec     z:UIDP(wLoopCounter)
-        bpl     LAF48
+        bpl     @panLoop
         ldx     #$00F0
         ldy     #$00B0
         lda     #ACTOR_KIND_TITLE_FLYING_ANT
@@ -378,9 +384,9 @@ GM_ScenarioWon_Init:  stz     APUIO0
         lda     #^WinGiantAntGfx
         ldy     #.loword(WinGiantAntGfx)
         jsr     Decompress
-        ldy     #$F495
+        ldy     #.loword(WinGiantAntWingsGfx)
         sty     a:ABS16(wDecompSource)
-        lda     #$19
+        lda     #^WinGiantAntWingsGfx
         sta     a:ABS16(wDecompSource+2)
         ldy     #$4000
         sty     a:ABS16(wDecompDest)
@@ -417,7 +423,7 @@ GM_ScenarioWon_Init:  stz     APUIO0
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $31
+; mode $31: zoom (wRatioC += 6 a frame) until wClockSeconds = 5, fade out.
 GM_ScenarioWon_FadeOut:  jsr     WaitFrame
         rep     #$20
         .a16
@@ -435,7 +441,7 @@ GM_ScenarioWon_FadeOut:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $06: sunburst + grass ants scene
+; mode $06: sunburst + grass ants scene, with caption graphics; spawns the two sunburst ants.
 GM_Story_Sunburst_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -519,7 +525,7 @@ GM_Story_Workers:  lda     #$04
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $04: opening story: load the sound set, start the music
+; mode $04: opening story: sound set 0, grass scene, music 2.
 GM_Story_Init:  stz     APUIO0
         stz     APUIO1
         stz     APUIO2
@@ -533,7 +539,7 @@ GM_Story_Init:  stz     APUIO0
         sta     a:ABS16(wSoundSet)
         ldx     #$0A00
         jsl     SoundEntry_LoadSet
-        jsr     LB1D2
+        jsr     LoadStoryGrassScene
         lda     #$02
         jsl     f:PlayMusic
         jsr     EnableNmi
@@ -553,11 +559,11 @@ GM_Story_EarlySummer:  lda     #$03
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $08
+; mode $08: grass scene with the story winged ant.
 GM_Story_Scene_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
-        jsr     LB1D2
+        jsr     LoadStoryGrassScene
         ldx     #$0088
         ldy     #$0098
         lda     #ACTOR_KIND_STORY_WINGED_ANT
@@ -579,7 +585,9 @@ GM_Story_FlyAway:  lda     #$03
         rts
 
 ; ----------------------------------------------------------------------------
-LB1D2:  jsr     InitCutscenePpu
+; Grass scene for the story (IntroGrass gfx/tilemap, grass ants, captions, palette) and a skip actor.
+; Screen must be off.
+LoadStoryGrassScene:  jsr     InitCutscenePpu
         lda     #^IntroGrassGfx
         ldy     #.loword(IntroGrassGfx)
         jsr     Decompress
@@ -607,7 +615,7 @@ LB1D2:  jsr     InitCutscenePpu
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $0A: sunburst with winged ants
+; mode $0A: sunburst with winged ants (colour math: subtract (?) on BG1/2/3).
 GM_Story_WingedAnts_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -669,7 +677,8 @@ GM_Story_WingedMales:  lda     #$01
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $0E: mode 7 yard flight
+; mode $0E: Mode 7 yard flight (IntroYardMode7Gfx); title ant and clouds to VRAM $4000; zoom actor,
+; mating-flight ant.
 GM_Story_YardFlight_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -692,9 +701,9 @@ GM_Story_YardFlight_Init:  jsr     DisableNmi
         lda     #^TitleTitleAntGfx
         ldy     #.loword(TitleTitleAntGfx)
         jsr     Decompress
-        ldy     #$D56A
+        ldy     #.loword(WinCloudsGfx)
         sty     a:ABS16(wDecompSource)
-        lda     #$16
+        lda     #^WinCloudsGfx
         sta     a:ABS16(wDecompSource+2)
         ldy     #$4000
         sty     a:ABS16(wDecompDest)
@@ -731,7 +740,7 @@ GM_Story_YardFlight_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $0F
+; mode $0F: zoom in (wRatioC -= 6 a frame) until wClockSeconds = 6, fade out.
 GM_Story_YardFlight:  jsr     WaitFrame
         rep     #$20
         .a16
@@ -749,7 +758,7 @@ GM_Story_YardFlight:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $34
+; mode $34: scenario won, winged-ant picture with captions.
 GM_ScenarioWon_WingedAnt_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -795,7 +804,7 @@ GM_ScenarioWon_WingedAnt:  lda     #$05
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $12: mode 7 wing picture
+; mode $12: Mode 7 wing picture drawn into the linear bitmap (wBitmapMode 3); zoom actor and OAM text.
 GM_Story_WingZoom_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -846,16 +855,16 @@ GM_Story_WingZoom_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $13
+; mode $13: rotate (wMode7Angle +1 a frame) and scroll BG1 one px per 4 frames for 10 s, fade out.
 GM_Story_WingZoom:  jsr     WaitFrame
         lda     z:UIDP(wFrameCounter)
         and     #$03
-        bne     LB46E
+        bne     @skipScroll
         lda     z:UIDP(wBG1VOfsShadow)
-        bne     LB46C
+        bne     @noBorrow
         dec     z:UIDP(wBG1VOfsShadow+1)
-LB46C:  dec     z:UIDP(wBG1VOfsShadow)
-LB46E:  inc     z:UIDP(wMode7Angle)
+@noBorrow:  dec     z:UIDP(wBG1VOfsShadow)
+@skipScroll:  inc     z:UIDP(wMode7Angle)
         lda     z:UIDP(wClockSeconds)
         cmp     #$0A
         bne     GM_Story_WingZoom
@@ -864,11 +873,11 @@ LB46E:  inc     z:UIDP(wMode7Angle)
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $10
+; mode $10: soil scene for the landing.
 GM_Story_Landing_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
-        jsr     LB4ED
+        jsr     LoadStorySoilScene
         jsr     EnableNmi
         jsr     FadeIn
         inc     z:UIDP(wMainMode)
@@ -894,11 +903,11 @@ GM_Story_Landing:  lda     #$04
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $14
+; mode $14: soil scene with the queen shedding her wings.
 GM_Story_Colony_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
-        jsr     LB4ED
+        jsr     LoadStorySoilScene
         ldx     #$0080
         ldy     #$0080
         lda     #ACTOR_KIND_QUEEN_SHEDS_WINGS
@@ -909,7 +918,7 @@ GM_Story_Colony_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $15: "Few ant colonies last..."
+; mode $15: "Few ant colonies last..."; back to mode 0 (the attract loop restarts at the Maxis logo).
 GM_Story_FewColoniesLast:  lda     #$01
         jsr     WaitSeconds
         lda     #$08
@@ -920,7 +929,8 @@ GM_Story_FewColoniesLast:  lda     #$01
         rts
 
 ; ----------------------------------------------------------------------------
-LB4ED:  jsr     InitCutscenePpu
+; Soil scene (IntroSoil gfx/tilemap, queen, captions, palette) and a skip actor. Screen must be off.
+LoadStorySoilScene:  jsr     InitCutscenePpu
         lda     #^IntroSoilGfx
         ldy     #.loword(IntroSoilGfx)
         jsr     Decompress
@@ -1033,7 +1043,7 @@ GM_Ending_YuckAnts:  lda     #$01
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $38
+; mode $38: house at dusk; the house-darken actor dims it. Note it steps wMainMode before fading in.
 GM_Ending_Flames_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -1098,11 +1108,11 @@ GM_Ending_WeDidIt:  lda     #$07
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $3A
+; mode $3A: giant ants scene (mosaic fade in) for the Full Game ending.
 GM_Ending_Palette:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
-        jsr     LB743
+        jsr     LoadGiantAntsScene
         lda     #$1E
         ldy     #$F200
         jsr     DmaPalette512
@@ -1127,7 +1137,7 @@ GM_Ending_NoOneCanStop:  lda     #$04
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $3C
+; mode $3C: lose: giant ants scene, music 4, mosaic fade in.
 GM_Lose_Init:  stz     APUIO0
         stz     APUIO1
         stz     APUIO2
@@ -1141,7 +1151,7 @@ GM_Lose_Init:  stz     APUIO0
         sta     a:ABS16(wSoundSet)
         ldx     #$0A00
         jsl     SoundEntry_LoadSet
-        jsr     LB743
+        jsr     LoadGiantAntsScene
         lda     #ACTOR_KIND_CUTSCENE_SKIP
         jsl     SpawnActor
         lda     #$04
@@ -1167,7 +1177,9 @@ GM_Lose_HaHaHa:  lda     #$05
         rts
 
 ; ----------------------------------------------------------------------------
-LB743:  jsr     InitCutscenePpu
+; Giant ants scene (ant swarm, Ending3 tilemap, giant ants front/back, captions) and its three
+; "ha ha" actors. Caller loads the palette. Screen must be off.
+LoadGiantAntsScene:  jsr     InitCutscenePpu
         lda     #^EndingAntSwarmGfx
         ldy     #.loword(EndingAntSwarmGfx)
         jsr     Decompress
@@ -1268,19 +1280,19 @@ GM_Autumn:  lda     #$01
         ldy     #.loword(TextEnding_AndWinterHasArrived)
         jsr     ShowCaptionWaitSeconds
         stz     z:UIDP(wLoopCounter)
-LB84A:  jsr     WaitFrame
+@scrollLoop:  jsr     WaitFrame
         jsr     WaitFrame
         jsr     WaitFrame
         inc     z:UIDP(wBG1VOfsShadow)
-        bne     LB859
+        bne     @noCarry
         inc     z:UIDP(wBG1VOfsShadow+1)
-LB859:  inc     z:UIDP(wSpriteScrollY)
-        bne     LB85F
+@noCarry:  inc     z:UIDP(wSpriteScrollY)
+        bne     @noCarry2
         inc     z:UIDP(wSpriteScrollY+1)
-LB85F:  inc     z:UIDP(wLoopCounter)
+@noCarry2:  inc     z:UIDP(wLoopCounter)
         lda     z:UIDP(wLoopCounter)
         cmp     #$80
-        bne     LB84A
+        bne     @scrollLoop
         lda     #$05
         ldy     #.loword(TextEnding_TheAntsHaveFinished)
         jsr     ShowCaptionWaitSeconds
@@ -1289,7 +1301,7 @@ LB85F:  inc     z:UIDP(wLoopCounter)
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $40
+; mode $40: credits: Mode 7 (wBitmapMode 3) text pages, music 2; wCurrentMessage = page counter.
 GM_Credits_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -1319,60 +1331,63 @@ GM_Credits_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $41: credits texts
+; mode $41: the 24 credit pages in order, then next mode.
 GM_Credits:  ldy     #.loword(TextEnding_Credits)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_OriginalGameDesignWill)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ProducerDonWalters)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ProductManagerBeckieO)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_LeadTesterRogerJohnsen)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_TestingSupervisorAlanBarton)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_AdditionalTestingMannyGranil)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ArtDirectorJennyMartin)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ArtworkSusieGreene)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_DocumentationMichaelBremer)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_DocumentationDesignLayoutVer)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ContributionsToTheManual)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_PublicRelationsLoisTilles)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ConversionTomcatSystems)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ProgrammersRyouichiOokuboTak)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_SoundProgrammerKazunariMimur)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_ComposerTakaneOokubo)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_GraphicDesignKenKasahara)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_GraphicDesignYuichiroKomoriy)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_SpecialThanksJeffBraun)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_SpecialThanksKimVincent)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_SpecialThanksSamPoole)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_SpecialThanksMikePerry)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         ldy     #.loword(TextEnding_SpecialThanksKojiHiguchi)
-        jsr     LB94C
+        jsr     ShowCreditsPage
         inc     z:UIDP(wMainMode)
         rts
 
 ; ----------------------------------------------------------------------------
-LB94C:  phy
+; Y = text (bank $01). Screen off, clear the bitmap, print the page in colour wCurrentMessage+1 with
+; width $7F, spawn camera actor CreditsCameraKinds[wCurrentMessage] (cycles through 7) and wait until
+; it has freed itself. Steps wCurrentMessage mod 7.
+ShowCreditsPage:  phy
         jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -1394,13 +1409,13 @@ LB94C:  phy
         lda     CreditsCameraKinds,y
         jsl     SpawnActor
         jsr     EnableNmi
-        jsr     WaitUntilCounter600
+        jsr     WaitActorsGone
         inc     z:UIDP(wCurrentMessage)
         lda     z:UIDP(wCurrentMessage)
         cmp     #$07
-        bcc     LB98E
+        bcc     @done
         stz     z:UIDP(wCurrentMessage)
-LB98E:  rts
+@done:  rts
 
 ; ----------------------------------------------------------------------------
 CreditsCameraKinds:
@@ -1481,7 +1496,8 @@ GM_TheEnd_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $43
+; mode $43: blend the forest in and out (TS), scroll up 128+30 px, then "THE END" letters; hangs here
+; for good (reset to leave).
 GM_TheEnd:  lda     #$05
         jsr     WaitSeconds
         lda     #$11
@@ -1495,24 +1511,25 @@ GM_TheEnd:  lda     #$05
         lda     #$1E
         jsr     WaitFrameOffset
         lda     #$7F
-        jsr     LBA88
+        jsr     ScrollBG1Slowly
         lda     #$1E
-        jsr     LBA88
+        jsr     ScrollBG1Slowly
         lda     #$03
         jsr     WaitSeconds
         ldx     #$0098
         ldy     #$00C0
         lda     #ACTOR_KIND_THE_END_LETTERS
         jsl     SpawnActor
-LBA86:  bra     LBA86
-LBA88:  sta     z:UIDP(wLoopCounter)
-LBA8A:  jsr     WaitFrame
+TheEnd_Hang:  bra     TheEnd_Hang
+; A = count-1: scroll BG1 up one px per 3 frames, A+1 times. Uses wLoopCounter.
+ScrollBG1Slowly:  sta     z:UIDP(wLoopCounter)
+@loop:  jsr     WaitFrame
         jsr     WaitFrame
         jsr     WaitFrame
         inc     z:UIDP(wBG1VOfsShadow)
-        bne     LBA99
+        bne     @noCarry
         inc     z:UIDP(wBG1VOfsShadow+1)
-LBA99:  dec     z:UIDP(wLoopCounter)
-        bpl     LBA8A
+@noCarry:  dec     z:UIDP(wLoopCounter)
+        bpl     @loop
         rts
 

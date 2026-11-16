@@ -8,6 +8,8 @@ PlayMusic:
         lda     a:ABS16(wMusicCommand)
         sta     APUIO0
 @done:  rtl
+
+; PlaySfx1/2/3 (long): A = sound id on APU port 1/2/3.
 PlaySfx1:
         ldy     #$0001
         jmp     PlaySfxOnChannel
@@ -20,7 +22,8 @@ PlaySfx2:
 ; ----------------------------------------------------------------------------
 PlaySfx3:
         ldy     #$0003
-; A = sound, Y = APU port: send with toggle bit if channel enabled
+; A = sound (even id), Y = APU port. Remember it in wMusicCommand+Y; if that channel is
+; enabled, send it with bit 0 flipped each call so the SPC sees a repeat as a new request.
 PlaySfxOnChannel:  sta     a:ABS16(wMusicCommand),y
         lda     a:ABS16(wMusicEnabled),y
         beq     @done
@@ -31,6 +34,8 @@ PlaySfxOnChannel:  sta     a:ABS16(wMusicCommand),y
         ora     a:ABS16(wMusicCommand),y
         sta     APUIO0,y
 @done:  rtl
+
+; PlaySfx3 for 16-bit-A callers (via JmpPlaySfx3Long): same as PlaySfxOnChannel, port 3.
 PlaySfx3Long:
         .a16
         sep     #$20
@@ -47,6 +52,8 @@ PlaySfx3Long:
 @done:  rep     #$20
         .a16
         rtl
+
+; As PlaySfx3Long, but only if APUIO3 reads 0 (the SPC has finished the last one (?)).
 PlaySfx3IfIdle:
         sep     #$20
         .a8

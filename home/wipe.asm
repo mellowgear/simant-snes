@@ -63,6 +63,7 @@ ObjSizeTable_C:
         .byte   $00
         .byte   $40
         .byte   $00
+; Close a window iris (radius wPointBackupX $B0 -> 0, 2 per frame), then forced blank.
 IrisWipeOut:  jsr     WaitFrame
         jsr     SetupWipeWindows
         ldy     #$00B0
@@ -82,6 +83,7 @@ IrisWipeOut:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
+; Open: screen on at full brightness, radius 2 -> $B0, then windows off.
 IrisWipeIn:  jsr     WaitFrame
         jsr     SetupWipeWindows
         ldy     #$0002
@@ -106,6 +108,7 @@ IrisWipeIn:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
+; Window 1 masks BG1-4 and OBJ outside the iris (?), main and sub screen.
 SetupWipeWindows:  lda     #$33
         sta     W12SEL
         sta     W34SEL
@@ -121,6 +124,8 @@ SetupWipeWindows:  lda     #$33
         rts
 
 ; ----------------------------------------------------------------------------
+; HDMA ch1 -> WH0 and ch2 -> WH1, indirect tables at $7E:0057/$0064 pointing at the edge
+; rows in wGfxBuffer1+$200/+$300. Enables channels 1-2.
 StartWipeHdma:  stz     HDMAEN
         lda     #$C0
         sta     a:ABS16(wWipeHdmaTable)
@@ -175,6 +180,8 @@ StartWipeHdma:  stz     HDMAEN
         rts
 
 ; ----------------------------------------------------------------------------
+; Rebuild the 224 per-line window edges for a circle of radius wPointBackupX centred on
+; screen (midpoint stepping in wRatioA/B/C). Lines outside it get left $80 > right $7F (empty).
 UpdateWipeWindow:  ldx     #$00DF
         lda     #$7F
 @clearLoop:  sta     f:wGfxBuffer1+$100,x

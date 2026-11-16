@@ -2,11 +2,16 @@
 ; (D=$0100, so `lda $0B` / `sta $0B` in the handlers is wMainMode).
 
 ; ----------------------------------------------------------------------------
+; Second half of reset (from Reset, D=$0000, SP=$03FF). Makes MainLoop task slot 2 (stack
+; $04FF), then InitGameState and enables NMI. The reset code itself becomes slot 0: its SP is
+; saved by the first NMI and never resumed, so IdleForever only spins until then.
+; Slot 4 (SimThread) is added later by the play views; with both active, NMI alternates
+; the two tasks every frame.
 ResetMain:
         ldy     #$0002
         sty     z:DP0(wTaskCount)
         lda     #$00
-        ldx     #$935C
+        ldx     #.loword(MainLoop)
         jsr     CreateTask
         lda     #$01
         xba
@@ -17,6 +22,8 @@ ResetMain:
         jsr     EnableNmi
 ; reset tail: spin forever, game runs from NMI
 IdleForever:  bra     IdleForever
+; Task 2: forever call GameModeTable[wMainMode]. Each handler returns (or waits for NMI
+; inside, see wait.asm); modes advance by writing wMainMode.
 MainLoop:
         lda     z:UIDP(wMainMode)
         xba

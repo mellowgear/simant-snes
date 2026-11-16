@@ -2194,7 +2194,7 @@ NestCSt4_Dig_NoEat:  lda     f:LOWRAM(wFrameCounter)
         ldx     a:ABS16(wNestDigTargetX)
         ldy     a:ABS16(wNestDigTargetY)
         jsl     NestC_MarkExit
-        ; dug into tile $14 (?): the ant leaves the red nest and is re-added to the BLACK nest
+        ; dug into NEST_CROSSING: the ant leaves the red nest and is re-added to the BLACK nest
         ; table via NestB_Add as a red carrier (state 3): $90+heading worker, $B0+heading soldier
 NestCSt4_Dig_CheckCrossing:  ldx     a:ABS16(wNestDigTargetIndex)
         lda     #$0000
@@ -2203,7 +2203,7 @@ NestCSt4_Dig_CheckCrossing:  ldx     a:ABS16(wNestDigTargetIndex)
         lda     a:ABS16(wRedNestTerrain),x
         rep     #$20
         .a16
-        cmp     #$0014
+        cmp     #NEST_CROSSING
         bne     NestCSt4_Dig_Done
         sep     #$20
         .a8

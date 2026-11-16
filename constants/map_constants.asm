@@ -32,7 +32,9 @@ TERRAIN_ROCK          = $FF    ; rock / out of bounds
 ; Nest terrain (wBlackNestTerrain / wRedNestTerrain)
 NEST_TUNNEL           = $00    ; $00-$07
 NEST_FOOD_STORE       = $10    ; $10-$13 stored-food cells (NestB_DepositFood / NestB_EatStoredFood test $10..$13)
-NEST_WATER_MIN        = $14    ; NestSt17 drowns on >= $14; rain floods tunnels to $4E and solid +$2F (Nest_FloodRow), YA tests >= $4E
+NEST_CROSSING         = $14    ; shared tunnel cell written into BOTH nest maps by the NestB_DigCell breakthrough;
+                               ; red diggers on it move to the black nest, the yellow ant swaps nest layer
+NEST_WATER_MIN        = $14    ; NestSt17 counts any tile >= $14 as wet (also crossing/exit/dirt); rain floods tunnels to $4E and solid +$2F (Nest_FloodRow), YA tests >= $4E
 NEST_EXIT             = $18    ; tunnel cell connected to the surface
 NEST_SURFACE_STRIP    = $1C    ; $1C-$1F row 0
 NEST_DIRT_EDGE        = $20    ; $20-$2D

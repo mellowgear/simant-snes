@@ -30,7 +30,8 @@ Far_SaveLoadYard:
         rtl
 
 ; Sim task entry (its own preemptive thread, see home/nmi.asm): DBR=$7F, then forever
-; clear the $B9 frame count, run one SimTick and wait until $B9 reaches 7.
+; clear the $B9 frame count, run one SimTick and wait until $B9 reaches 7. $B9 (wNmiTask4Count) counts
+; NMIs that interrupt this task, so a tick is padded to at least 7 of its own time slices.
 SimThread:
         .a8
         rep     #$10

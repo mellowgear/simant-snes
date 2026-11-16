@@ -1,6 +1,10 @@
 ; Actor handlers ($04:B17F-$C652).
 ; ----------------------------------------------------------------------------
 ; kind $1E: close-up spider
+; Follows the sim spider (wSpiderActive/PixelX/Y/State/Heading/AnimFrame); handler conventions as in
+; actor_procs_1.asm. 0 wait for wSpiderActive; 1 after 4f snap to the spider; 2 glide after it
+; (ActorStepTowardTarget) with walk frames; wSpiderState 5 (attack (?)) plays gfx frames $0C, $0D
+; (20f each), then holds $0E until the spider goes inactive.
 ActorProc_1E_Spider:
         txy
         lda     #$00
@@ -16,7 +20,9 @@ ActorProc_1E_Spider:
         .addr   ActorProc_1E_Spider_State4
         .addr   ActorProc_1E_Spider_State5
 ; ----------------------------------------------------------------------------
-ActorProc_1E_Spider_DrawIfVisible:  sta     z:UIDP(wScratch69)
+; In: A = wanted gfx frame. If no popup is up and the last upload finished (wSpiderGfxChunk >= 4),
+; set wSpiderGfxFrame = A and restart the chunked upload (wSpiderGfxChunk = 0). Changes wScratch69.
+ActorProc_1E_Spider_RequestGfxFrame:  sta     z:UIDP(wScratch69)
         lda     a:ABS16(wEventPopupIndex)
         bmi     @Skip
         rts
@@ -71,6 +77,7 @@ ActorProc_1E_Spider_State1:  tyx
 ActorProc_1E_Spider_State2:  tyx
         lda     a:ABS16(wSpiderActive)
         bne     @Skip
+; no rts: the step and draw still run this frame (see bugs_and_glitches.md)
         stz     a:ACTOR_STATE,x
 @Skip:  rep     #$20
         .a16
@@ -96,8 +103,8 @@ ActorProc_1E_Spider_State2:  tyx
 ; ----------------------------------------------------------------------------
 ActorProc_1E_Spider_State3:  tyx
         lda     #$0C
-        jsr     ActorProc_1E_Spider_DrawIfVisible
-        jsr     ActorProc_1E_Spider_DrawShadow
+        jsr     ActorProc_1E_Spider_RequestGfxFrame
+        jsr     ActorProc_1E_Spider_DrawLoaded
         dec     a:ACTOR_TIMER,x
         beq     @Skip
         rts
@@ -111,8 +118,8 @@ ActorProc_1E_Spider_State3:  tyx
 ; ----------------------------------------------------------------------------
 ActorProc_1E_Spider_State4:  tyx
         lda     #$0D
-        jsr     ActorProc_1E_Spider_DrawIfVisible
-        jsr     ActorProc_1E_Spider_DrawShadow
+        jsr     ActorProc_1E_Spider_RequestGfxFrame
+        jsr     ActorProc_1E_Spider_DrawLoaded
         dec     a:ACTOR_TIMER,x
         beq     @Skip
         rts
@@ -124,8 +131,8 @@ ActorProc_1E_Spider_State4:  tyx
 ; ----------------------------------------------------------------------------
 ActorProc_1E_Spider_State5:  tyx
         lda     #$0E
-        jsr     ActorProc_1E_Spider_DrawIfVisible
-        jsr     ActorProc_1E_Spider_DrawShadow
+        jsr     ActorProc_1E_Spider_RequestGfxFrame
+        jsr     ActorProc_1E_Spider_DrawLoaded
         lda     a:ABS16(wSpiderActive)
         beq     @Skip
         rts
@@ -135,7 +142,8 @@ ActorProc_1E_Spider_State5:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_1E_Spider_DrawShadow:  lda     z:UIDP(wSpiderGfxFrameLoaded)
+; Draw the loaded spider frame (skip while wSpiderGfxFrameLoaded is negative), flip by heading.
+ActorProc_1E_Spider_DrawLoaded:  lda     z:UIDP(wSpiderGfxFrameLoaded)
         bmi     @Return
         lda     #$00
         xba
@@ -145,10 +153,11 @@ ActorProc_1E_Spider_DrawShadow:  lda     z:UIDP(wSpiderGfxFrameLoaded)
         lda     ActorProc_1E_Spider_DirFlipTable,y
         ora     #$9C
         sta     z:UIDP(wSpriteAttr)
-        jsr     ActorProc_1E_Spider_SetSpritePos
+        jsr     ActorProc_1E_Spider_Draw2x2
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; Request gfx frame DirFrame[heading] + (wSpiderAnimFrame & 3), then draw the loaded one.
 ActorProc_1E_Spider_DrawAnimFrame:  lda     #$00
         xba
         lda     a:ABS16(wSpiderHeading)
@@ -158,7 +167,7 @@ ActorProc_1E_Spider_DrawAnimFrame:  lda     #$00
         and     #$03
         clc
         adc     ActorProc_1E_Spider_DirFrameTable,y
-        jsr     ActorProc_1E_Spider_DrawIfVisible
+        jsr     ActorProc_1E_Spider_RequestGfxFrame
         lda     z:UIDP(wSpiderGfxFrameLoaded)
         bpl     @Skip
         rts
@@ -167,10 +176,11 @@ ActorProc_1E_Spider_DrawAnimFrame:  lda     #$00
 @Skip:  lda     ActorProc_1E_Spider_DirFlipTable,y
         ora     #$9C
         sta     z:UIDP(wSpriteAttr)
-        jsr     ActorProc_1E_Spider_SetSpritePos
+        jsr     ActorProc_1E_Spider_Draw2x2
         rts
 
 ; ----------------------------------------------------------------------------
+; gfx frame base per heading (3 drawn directions)
 ActorProc_1E_Spider_DirFrameTable:  .byte   $00
         .byte   $04
         .byte   $08
@@ -187,7 +197,9 @@ ActorProc_1E_Spider_DirFlipTable:  .byte   $00
         .byte   $60
         .byte   $20
         .byte   $20
-ActorProc_1E_Spider_SetSpritePos:  ldy     #$0080
+; Draw tiles $80/$84/$8C/$88 as a 2x2 of 32px sprites around ACTOR_X/Y, the quadrant order
+; mirrored by wSpriteAttr flips (bit 5 = h, bit 6 = v). In: wSpriteAttr. Changes wSprite*.
+ActorProc_1E_Spider_Draw2x2:  ldy     #$0080
         sty     z:UIDP(wSpriteTile)
         lda     z:UIDP(wSpriteAttr)
         and     #$20
@@ -297,6 +309,8 @@ ActorProc_1E_Spider_SetSpritePos:  ldy     #$0080
 
 ; ----------------------------------------------------------------------------
 ; kind $49: surface overview: lawn mower
+; Shown while wMowerLocalTimer != 0: at 2*wMowerRect + (8,$28), nudged 8 px along its axis;
+; frame/flip by wMowerDir & 3.
 ActorProc_49_MowerOverview:
         lda     f:wMowerLocalTimer
         bne     @Skip
@@ -344,7 +358,7 @@ ActorProc_49_MowerOverview:
         sta     a:ACTOR_FRAME,x
         lda     ActorProc_49_MowerOverview_DirFlipTable,y
         ora     #$90
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         jsr     DrawActor
         rts
 
@@ -358,6 +372,7 @@ ActorProc_49_MowerOverview_DirFlipTable:  .byte   $00
         .byte   $40
         .byte   $20
 ; kind $4A: surface overview: mower part, drawn only while the mower is in your cell with its engine on (Full Game; never seen)
+; Shown while wMowerLocalTimer and wMowerEngineOn: at 2*wMowerFront + ($10,$30); frame/flip by dir.
 ActorProc_4A_MowerOverviewEngine:
         lda     f:wMowerLocalTimer
         bne     @Skip
@@ -392,7 +407,7 @@ ActorProc_4A_MowerOverviewEngine:
         sta     a:ACTOR_FRAME,x
         lda     ActorProc_4A_MowerOverviewEngine_DirFlipTable,y
         ora     #$90
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         jsr     DrawActor
         rts
 
@@ -406,6 +421,8 @@ ActorProc_4A_MowerOverviewEngine_DirFlipTable:  .byte   $00
         .byte   $40
         .byte   $20
 ; kind $48: yard close-up (maps 8-10): lawn mower
+; Shown while wMowerLocalTimer != 0: at wMowerRect*16 + $40; wMowerDir & 3 picks how the two
+; 64px halves (tiles $100/$180 or $108/$188) are laid out and flipped. Moves ACTOR_X/Y each frame.
 ActorProc_48_MowerCloseUp:
         lda     f:wMowerLocalTimer
         bne     @Skip
@@ -430,6 +447,7 @@ ActorProc_48_MowerCloseUp:
         clc
         adc     #$0040
         sta     a:ACTOR_Y,x
+; (dead load)
         lda     a:ABS16(wMowerDir)
         sep     #$20
         .a8
@@ -450,11 +468,11 @@ ActorProc_48_MowerCloseUp_State0:  tyx
         rep     #$20
         .a16
         lda     #$0100
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$98
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     a:ACTOR_Y,x
@@ -475,7 +493,7 @@ ActorProc_48_MowerCloseUp_State0:  tyx
         rep     #$20
         .a16
         lda     #$0180
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         jsr     DrawActorByBankMode
@@ -486,11 +504,11 @@ ActorProc_48_MowerCloseUp_State1:  tyx
         rep     #$20
         .a16
         lda     #$0108
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$98
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     a:ACTOR_X,x
@@ -511,7 +529,7 @@ ActorProc_48_MowerCloseUp_State1:  tyx
         rep     #$20
         .a16
         lda     #$0188
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         jsr     DrawActorByBankMode
@@ -522,11 +540,11 @@ ActorProc_48_MowerCloseUp_State2:  tyx
         rep     #$20
         .a16
         lda     #$0180
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$D8
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     a:ACTOR_Y,x
@@ -547,7 +565,7 @@ ActorProc_48_MowerCloseUp_State2:  tyx
         rep     #$20
         .a16
         lda     #$0100
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         jsr     DrawActorByBankMode
@@ -558,11 +576,11 @@ ActorProc_48_MowerCloseUp_State3:  tyx
         rep     #$20
         .a16
         lda     #$0188
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$B8
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     a:ACTOR_X,x
@@ -583,7 +601,7 @@ ActorProc_48_MowerCloseUp_State3:  tyx
         rep     #$20
         .a16
         lda     #$0108
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         jsr     DrawActorByBankMode
@@ -591,6 +609,7 @@ ActorProc_48_MowerCloseUp_State3:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $1F: surface overview: spider marker
+; While wSpiderActive: one 16px sprite at wSpiderPixel/8 + (-8,$18), tile $6A + dir frame.
 ActorProc_1F_OverviewSpider:
         lda     a:ABS16(wSpiderActive)
         bne     @Skip
@@ -649,6 +668,9 @@ ActorProc_1F_OverviewSpider_DirFlipTable:  .byte   $00
         .byte   $20
         .byte   $20
 ; kind $20: control panels: steps a 15-entry colour table ($01:F4E8 blue shades = behavior triangle, $01:F524 green shades = caste triangle; BGR555 words read from the ROM) through QueuePaletteRow while wCurrentTask == 4; parked offscreen (c3_behp, c3_castep)
+; In: ACTOR_YFRAC = 0 behavior panel, else caste panel; ACTOR_XFRAC = step 0-14.
+; Out: palette row 3 colour from the step's table; BG2 scroll shadows follow wPointX/Y so the
+; triangle highlight tracks the slider.
 ActorProc_20_PanelColourCycle:
         lda     #$00
         xba
@@ -706,6 +728,7 @@ ActorProc_20_PanelColourCycle:
 
 ; ----------------------------------------------------------------------------
 ; kind $73: mode $42: cycling "The End" OAM text
+; Every 16 frames load the next palette row ($01:F560-$F5C0, ping-pong) into palette row 5.
 ActorProc_73_TheEndText:
         phx
         lda     #$00
@@ -716,7 +739,7 @@ ActorProc_73_TheEndText:
         lsr     a
         and     #$0E
         tay
-        ldx     ActorProc_73_TheEndText_TextTable,y
+        ldx     ActorProc_73_TheEndText_PaletteTable,y
         lda     #$01
         ldy     #$0005
         jsl     QueuePaletteRow
@@ -724,7 +747,8 @@ ActorProc_73_TheEndText:
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_73_TheEndText_TextTable:  .byte   $60
+; ROM addresses (bank $01) of the 4 palette rows, up then back down
+ActorProc_73_TheEndText_PaletteTable:  .byte   $60
         .byte   $F5
         .byte   $80
         .byte   $F5
@@ -741,6 +765,8 @@ ActorProc_73_TheEndText_TextTable:  .byte   $60
         .byte   $60
         .byte   $F5
 ; kind $65: OAM text
+; Palette fade on row 1-8 (ACTOR_XFRAC & 7 + 1): steps ACTOR_TILE $40 -> 0 by 2 per frame
+; through $01:F5E0+n, then moves to the next row (?).
 ActorProc_65_OamText:
         txy
         lda     #$00
@@ -759,7 +785,7 @@ ActorProc_65_OamText_State0:  tyx
         sep     #$20
         .a8
         lda     #$40
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         inc     a:ACTOR_STATE,x
         rts
 
@@ -771,7 +797,7 @@ ActorProc_65_OamText_State1:  tyx
         and     #$07
         inc     a
         tay
-        lda     a:ACTOR_FRAMES,x
+        lda     a:ACTOR_TILE,x
         rep     #$20
         .a16
         clc
@@ -782,15 +808,16 @@ ActorProc_65_OamText_State1:  tyx
         lda     #$01
         jsl     QueuePaletteRow
         plx
-        dec     a:ACTOR_FRAMES,x
-        dec     a:ACTOR_FRAMES,x
+        dec     a:ACTOR_TILE,x
+        dec     a:ACTOR_TILE,x
         bpl     @Skip2
         lda     #$40
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         inc     a:ACTOR_XFRAC,x
 @Skip2:  rts
 
 ; kind $2C: both panels: crosshair marker dragged inside the triangle (c3_castep, c3_behp)
+; ACTOR_X = wPointX + $4E, ACTOR_Y = $A7 - wPointY; draw.
 ActorProc_2C_PanelSlider:
         lda     z:UIDP(wPointX)
         clc
@@ -807,6 +834,9 @@ ActorProc_2C_PanelSlider:
 
 ; ----------------------------------------------------------------------------
 ; kind $21: caste panel: soldier ants, bottom right
+; Caste-panel ants $21-$23 (soldiers wRatioA, workers wRatioB, breeders wRatioC; percent 0-100):
+; below 5% a still idle pose; else animate faster the higher the share (PanelAntPercentToDelay).
+; State 0 picks a random start frame.
 ActorProc_21_CastePanelSoldiers:
         txy
         lda     #$00
@@ -815,10 +845,10 @@ ActorProc_21_CastePanelSoldiers:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_21_CastePanelAntA_State0
-        .addr   ActorProc_21_CastePanelAntA_State1
+@StateTable:  .addr   ActorProc_21_CastePanelSoldiers_State0
+        .addr   ActorProc_21_CastePanelSoldiers_State1
 ; ----------------------------------------------------------------------------
-ActorProc_21_CastePanelAntA_State0:  tyx
+ActorProc_21_CastePanelSoldiers_State0:  tyx
         lda     #$04
         jsr     Random
         sta     a:ACTOR_YFRAC,x
@@ -826,14 +856,14 @@ ActorProc_21_CastePanelAntA_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_21_CastePanelAntA_State1:  tyx
+ActorProc_21_CastePanelSoldiers_State1:  tyx
         lda     z:UIDP(wRatioA)
         cmp     #$05
         bcs     @Skip
         rep     #$20
         .a16
         lda     #$0008
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$08
@@ -841,16 +871,16 @@ ActorProc_21_CastePanelAntA_State1:  tyx
         ldy     #$F644
         lda     #$02
         bra     @Skip2
-@Skip:  jsr     ActorProc_26_BehaviorPanelBars_PercentToLength
+@Skip:  jsr     PanelAntPercentToDelay
         rep     #$20
         .a16
         lda     #$0180
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         ldy     #$F640
         lda     #$04
-@Skip2:  jsr     ActorProc_26_BehaviorPanelBars_DrawPair
+@Skip2:  jsr     PanelAntDrawAnimPair
         rts
 
 ; ----------------------------------------------------------------------------
@@ -863,10 +893,10 @@ ActorProc_22_CastePanelWorkers:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_22_CastePanelAntB_State0
-        .addr   ActorProc_22_CastePanelAntB_State1
+@StateTable:  .addr   ActorProc_22_CastePanelWorkers_State0
+        .addr   ActorProc_22_CastePanelWorkers_State1
 ; ----------------------------------------------------------------------------
-ActorProc_22_CastePanelAntB_State0:  tyx
+ActorProc_22_CastePanelWorkers_State0:  tyx
         lda     #$04
         jsr     Random
         sta     a:ACTOR_YFRAC,x
@@ -874,14 +904,14 @@ ActorProc_22_CastePanelAntB_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_22_CastePanelAntB_State1:  tyx
+ActorProc_22_CastePanelWorkers_State1:  tyx
         lda     z:UIDP(wRatioB)
         cmp     #$05
         bcs     @Skip
         rep     #$20
         .a16
         lda     #$0008
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$08
@@ -889,16 +919,16 @@ ActorProc_22_CastePanelAntB_State1:  tyx
         ldy     #$F64A
         lda     #$02
         bra     @Skip2
-@Skip:  jsr     ActorProc_26_BehaviorPanelBars_PercentToLength
+@Skip:  jsr     PanelAntPercentToDelay
         rep     #$20
         .a16
         lda     #$0048
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         ldy     #$F646
         lda     #$04
-@Skip2:  jsr     ActorProc_26_BehaviorPanelBars_DrawPair
+@Skip2:  jsr     PanelAntDrawAnimPair
         rts
 
 ; ----------------------------------------------------------------------------
@@ -911,10 +941,10 @@ ActorProc_23_CastePanelBreeders:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_23_CastePanelAntC_State0
-        .addr   ActorProc_23_CastePanelAntC_State1
+@StateTable:  .addr   ActorProc_23_CastePanelBreeders_State0
+        .addr   ActorProc_23_CastePanelBreeders_State1
 ; ----------------------------------------------------------------------------
-ActorProc_23_CastePanelAntC_State0:  tyx
+ActorProc_23_CastePanelBreeders_State0:  tyx
         lda     #$04
         jsr     Random
         sta     a:ACTOR_YFRAC,x
@@ -922,14 +952,14 @@ ActorProc_23_CastePanelAntC_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_23_CastePanelAntC_State1:  tyx
+ActorProc_23_CastePanelBreeders_State1:  tyx
         lda     z:UIDP(wRatioC)
         cmp     #$05
         bcs     @Skip
         rep     #$20
         .a16
         lda     #$0008
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$08
@@ -937,20 +967,22 @@ ActorProc_23_CastePanelAntC_State1:  tyx
         ldy     #$F650
         lda     #$02
         bra     @Skip2
-@Skip:  jsr     ActorProc_26_BehaviorPanelBars_PercentToLength
+@Skip:  jsr     PanelAntPercentToDelay
         rep     #$20
         .a16
         lda     #$00C8
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         ldy     #$F64C
         lda     #$04
-@Skip2:  jsr     ActorProc_26_BehaviorPanelBars_DrawPair
+@Skip2:  jsr     PanelAntDrawAnimPair
         rts
 
 ; ----------------------------------------------------------------------------
 ; kind $24: behavior panel: forage ants x2, top
+; Behavior-panel ants $24-$26 (forage wRatioC, dig wRatioB, nurse wRatioA): as $21-$23; the
+; forager's delay is (100-pct)/4+1, the others use PanelAntDelayTable.
 ActorProc_24_BehaviorPanelForagers:
         txy
         lda     #$00
@@ -959,10 +991,10 @@ ActorProc_24_BehaviorPanelForagers:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_24_BehaviorPanelAntA_State0
-        .addr   ActorProc_24_BehaviorPanelAntA_State1
+@StateTable:  .addr   ActorProc_24_BehaviorPanelForagers_State0
+        .addr   ActorProc_24_BehaviorPanelForagers_State1
 ; ----------------------------------------------------------------------------
-ActorProc_24_BehaviorPanelAntA_State0:  tyx
+ActorProc_24_BehaviorPanelForagers_State0:  tyx
         lda     #$03
         jsr     Random
         sta     a:ACTOR_YFRAC,x
@@ -970,7 +1002,7 @@ ActorProc_24_BehaviorPanelAntA_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_24_BehaviorPanelAntA_State1:  tyx
+ActorProc_24_BehaviorPanelForagers_State1:  tyx
         lda     z:UIDP(wRatioC)
         cmp     #$05
         bcs     @Skip
@@ -988,7 +1020,7 @@ ActorProc_24_BehaviorPanelAntA_State1:  tyx
         sta     a:ACTOR_DIR,x
         ldy     #$F652
         lda     #$07
-@Skip2:  jsr     ActorProc_26_BehaviorPanelBars_DrawBar
+@Skip2:  jsr     PanelAntDrawAnim
         rts
 
 ; ----------------------------------------------------------------------------
@@ -1001,10 +1033,10 @@ ActorProc_25_BehaviorPanelDiggers:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_25_BehaviorPanelAntB_State0
-        .addr   ActorProc_25_BehaviorPanelAntB_State1
+@StateTable:  .addr   ActorProc_25_BehaviorPanelDiggers_State0
+        .addr   ActorProc_25_BehaviorPanelDiggers_State1
 ; ----------------------------------------------------------------------------
-ActorProc_25_BehaviorPanelAntB_State0:  tyx
+ActorProc_25_BehaviorPanelDiggers_State0:  tyx
         lda     #$03
         jsr     Random
         sta     a:ACTOR_YFRAC,x
@@ -1012,7 +1044,7 @@ ActorProc_25_BehaviorPanelAntB_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_25_BehaviorPanelAntB_State1:  tyx
+ActorProc_25_BehaviorPanelDiggers_State1:  tyx
         lda     z:UIDP(wRatioB)
         cmp     #$05
         bcs     @Skip
@@ -1022,10 +1054,10 @@ ActorProc_25_BehaviorPanelAntB_State1:  tyx
         lda     #$03
         bra     @Skip2
 @Skip:  lda     z:UIDP(wRatioB)
-        jsr     ActorProc_26_BehaviorPanelBars_PercentToLength
+        jsr     PanelAntPercentToDelay
         ldy     #$F65D
         lda     #$08
-@Skip2:  jsr     ActorProc_26_BehaviorPanelBars_DrawBar
+@Skip2:  jsr     PanelAntDrawAnim
         rts
 
 ; ----------------------------------------------------------------------------
@@ -1038,10 +1070,10 @@ ActorProc_26_BehaviorPanelNurse:
         asl     a
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   ActorProc_26_BehaviorPanelBars_State0
-        .addr   ActorProc_26_BehaviorPanelBars_State1
+@StateTable:  .addr   ActorProc_26_BehaviorPanelNurse_State0
+        .addr   ActorProc_26_BehaviorPanelNurse_State1
 ; ----------------------------------------------------------------------------
-ActorProc_26_BehaviorPanelBars_State0:  tyx
+ActorProc_26_BehaviorPanelNurse_State0:  tyx
         lda     #$03
         jsr     Random
         sta     a:ACTOR_YFRAC,x
@@ -1049,7 +1081,8 @@ ActorProc_26_BehaviorPanelBars_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_26_BehaviorPanelBars_State1:  tyx
+; Below 5%: idle nurse plus a lone egg (tiles $16C/$16E); else working nurse with egg (tile $10C).
+ActorProc_26_BehaviorPanelNurse_State1:  tyx
         lda     z:UIDP(wRatioA)
         cmp     #$05
         bcs     @Skip
@@ -1057,7 +1090,7 @@ ActorProc_26_BehaviorPanelBars_State1:  tyx
         sta     a:ACTOR_DIR,x
         ldy     #$F670
         lda     #$03
-        jsr     ActorProc_26_BehaviorPanelBars_DrawBar
+        jsr     PanelAntDrawAnim
         lda     #$1F
         sta     z:UIDP(wSpriteAttr)
         lda     #$FF
@@ -1081,10 +1114,10 @@ ActorProc_26_BehaviorPanelBars_State1:  tyx
         jsr     DrawActorSprite
         bra     @Return
 @Skip:  lda     z:UIDP(wRatioA)
-        jsr     ActorProc_26_BehaviorPanelBars_PercentToLength
+        jsr     PanelAntPercentToDelay
         ldy     #$F668
         lda     #$08
-        jsr     ActorProc_26_BehaviorPanelBars_DrawBar
+        jsr     PanelAntDrawAnim
         lda     #$FF
         xba
         lda     #$D0
@@ -1096,7 +1129,8 @@ ActorProc_26_BehaviorPanelBars_State1:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_26_BehaviorPanelBars_PercentToLength:  xba
+; In: A = percent 0-100. Out: ACTOR_DIR = PanelAntDelayTable[(100-A)/4] (frames per anim step).
+PanelAntPercentToDelay:  xba
         lda     #$00
         xba
         sec
@@ -1106,12 +1140,13 @@ ActorProc_26_BehaviorPanelBars_PercentToLength:  xba
         lsr     a
         lsr     a
         tay
-        lda     ActorProc_26_BehaviorPanelBars_FrameTable,y
+        lda     PanelAntDelayTable,y
         sta     a:ACTOR_DIR,x
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_26_BehaviorPanelBars_FrameTable:  .byte   $01
+; frames per animation step, from 100% (fast) down to 0% (slow)
+PanelAntDelayTable:  .byte   $01
         .byte   $01
         .byte   $01
         .byte   $01
@@ -1137,7 +1172,8 @@ ActorProc_26_BehaviorPanelBars_FrameTable:  .byte   $01
         .byte   $18
         .byte   $1B
         .byte   $1E
-ActorProc_26_BehaviorPanelBars_DrawPair:  jsr     ActorProc_26_BehaviorPanelBars_DrawBar
+; PanelAntDrawAnim, then a second sprite $20 px right with tile+4.
+PanelAntDrawAnimPair:  jsr     PanelAntDrawAnim
         rep     #$20
         .a16
         lda     z:UIDP(wSpriteX)
@@ -1158,7 +1194,10 @@ ActorProc_26_BehaviorPanelBars_DrawPair:  jsr     ActorProc_26_BehaviorPanelBars
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_26_BehaviorPanelBars_DrawBar:  sta     z:UIDP(wScratch69)
+; In: Y = ROM frame list (bank $01), A = list length, ACTOR_DIR = delay. A new list restarts the
+; timer (list ptr kept in ACTOR_VX). Every ACTOR_DIR+1 frames ACTOR_YFRAC steps (wraps at A) and
+; ACTOR_FRAME = list[YFRAC]; then draws. Changes wActorVector, wScratch69.
+PanelAntDrawAnim:  sta     z:UIDP(wScratch69)
         sty     z:UIDP(wActorVector)
         rep     #$20
         .a16
@@ -1194,6 +1233,9 @@ ActorProc_26_BehaviorPanelBars_DrawBar:  sta     z:UIDP(wScratch69)
 
 ; ----------------------------------------------------------------------------
 ; kind $2D: menu screens: turns A presses inside a hotspot table (ptr at ACTOR_XFRAC) into commands
+; In: ACTOR_XFRAC/DIR = long ptr to a table of [x0,x1,y0,y1] byte boxes, ended by an entry with
+; x0 == x1 (?). On a press while wMenuSelection < 0, the index of the box holding wCursorX/Y goes to
+; wMenuSelection (A / left button) or wMenuSelection+1 (other button). ACTOR_ATTR = scratch index.
 ActorProc_2D_MenuHotspots:
         lda     z:UIDP(wMenuSelection)
         bmi     @Skip
@@ -1224,7 +1266,7 @@ ActorProc_2D_MenuHotspots:
         .a8
         lda     a:ACTOR_DIR,x
         sta     z:UIDP(wScratch6B)
-        stz     a:ACTOR_BANK,x
+        stz     a:ACTOR_ATTR,x
         ldy     #$0000
 @Loop:  lda     [wScratch69-$7E0100],y
         iny
@@ -1253,19 +1295,19 @@ ActorProc_2D_MenuHotspots:
         lda     z:UIDP(wJoyPressed)
         and     #$80
         beq     @Skip6
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         sta     z:UIDP(wMenuSelection)
         bra     @Skip7
-@Skip6:  lda     a:ACTOR_BANK,x
+@Skip6:  lda     a:ACTOR_ATTR,x
         sta     z:UIDP(wMenuSelection+1)
 @Skip7:  bra     @Return
 @Skip8:  lda     a:ABS16(wMouseButtonsPressed)
         and     #$01
         beq     @Skip9
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         sta     z:UIDP(wMenuSelection)
         bra     @Return
-@Skip9:  lda     a:ACTOR_BANK,x
+@Skip9:  lda     a:ACTOR_ATTR,x
         sta     z:UIDP(wMenuSelection+1)
 @Return:  rts
 
@@ -1273,9 +1315,12 @@ ActorProc_2D_MenuHotspots:
 @Skip10:  iny
 @Skip11:  iny
 @Skip12:  iny
-@Skip13:  inc     a:ACTOR_BANK,x
+@Skip13:  inc     a:ACTOR_ATTR,x
         bra     @Loop
 ; kind $2E: house screen: lawn mower
+; House screen (not in mode 0, not on view 2): mower at wMowerPixelX/Y, frame wMowerFrame,
+; flips from wMowerSpriteFlip. Mower frames 6/8/$0A add the man's arm/pull-cord sprites (?); with no
+; mower frame the man stands at ($40,$A0). Also draws a second sprite $10 below.
 ActorProc_2E_MowerScene:
         lda     a:ABS16(wGameMode)
         cmp     #$00
@@ -1292,17 +1337,17 @@ ActorProc_2E_MowerScene:
 @Skip2:  rep     #$20
         .a16
         lda     a:ABS16(wMowerFrame)
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     a:ABS16(wMowerPixelX)
         sta     a:ACTOR_X,x
         lda     a:ABS16(wMowerPixelY)
         sta     a:ACTOR_Y,x
         sep     #$20
         .a8
-        lda     a:ABS16(wMower44)
+        lda     a:ABS16(wMowerSpriteFlip)
         ora     #$84
-        sta     a:ACTOR_BANK,x
-        lda     a:ABS16(wMower44)
+        sta     a:ACTOR_ATTR,x
+        lda     a:ABS16(wMowerSpriteFlip)
         ora     #$83
         sta     z:UIDP(wSpriteAttr)
         lda     a:ABS16(wMowerFrame+1)
@@ -1402,6 +1447,8 @@ ActorProc_2E_MowerScene:
 
 ; ----------------------------------------------------------------------------
 ; kind $2F: house screen: human
+; House screen human at wHumanPixelX/Y, frame wHumanFrame, flips from wHumanSpriteFlip. If the human is
+; below the mower (y > mower y + $12) it is drawn into the shadow OAM cursor (behind (?)).
 ActorProc_2F_HumanScene:
         lda     a:ABS16(wGameMode)
         cmp     #$00
@@ -1418,16 +1465,16 @@ ActorProc_2F_HumanScene:
 @Skip2:  rep     #$20
         .a16
         lda     a:ABS16(wHumanFrame)
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     a:ABS16(wHumanPixelX)
         sta     a:ACTOR_X,x
         lda     a:ABS16(wHumanPixelY)
         sta     a:ACTOR_Y,x
         sep     #$20
         .a8
-        lda     a:ABS16(wHuman34)
+        lda     a:ABS16(wHumanSpriteFlip)
         ora     #$9C
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         lda     a:ABS16(wMowerPixelY)
         clc
         adc     #$12
@@ -1448,6 +1495,8 @@ ActorProc_2F_HumanScene:
 
 ; ----------------------------------------------------------------------------
 ; kind $30: house screen: current section marker (wCurSectionX/Y)
+; Blinking (4 on/4 off) 3-sprite marker on the house map at the isometric cell of
+; wCurSectionX/Y: x = 24*sx - 12*sy + $48, y = 12*sy + $6A.
 ActorProc_30_HouseSectionCursor:
         lda     z:UIDP(wFrameCounter)
         and     #$04
@@ -1523,6 +1572,7 @@ ActorProc_30_HouseSectionCursor:
 
 ; ----------------------------------------------------------------------------
 ; kind $31: house screen: icon x3
+; Static icon, palette $98, 3 px shadow.
 ActorProc_31_HouseIcon:
         txy
         lda     #$00
@@ -1536,7 +1586,7 @@ ActorProc_31_HouseIcon:
 ; ----------------------------------------------------------------------------
 ActorProc_31_HouseIcon_State0:  tyx
         lda     #$98
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         inc     a:ACTOR_STATE,x
         rts
 
@@ -1550,6 +1600,7 @@ ActorProc_31_HouseIcon_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $32: play screens: view icon x6 (column/row)
+; Saves the spawn position as a screen offset (ACTOR_VX/VY) and redraws it scroll-relative.
 ActorProc_32_ViewIcon:
         txy
         lda     #$00
@@ -1563,7 +1614,7 @@ ActorProc_32_ViewIcon:
 ; ----------------------------------------------------------------------------
 ActorProc_32_ViewIcon_State0:  tyx
         lda     #$18
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     a:ACTOR_X,x
@@ -1594,6 +1645,7 @@ ActorProc_32_ViewIcon_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $33: close-up: rain drop splash, spawned by $34
+; Plays sfx $24 if the APU is idle (APUIO3 = 0); frames 0,2,4,6 at 2 UI frames each, then frees.
 ActorProc_33_RainSplash:
         txy
         lda     #$00
@@ -1641,6 +1693,8 @@ ActorProc_33_RainSplash_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $34: close-up: spawns $33 from the rain-drop queue $0BE0 (written by sim Rain_Tick)
+; Pop one (x,y) cell from the 16-entry wRainQueue ring and spawn kind $33 at cell*16+8.
+; Changes wRainQueueTail.
 ActorProc_34_RainSplashQueue:
         ldy     a:ABS16(wRainQueueTail)
         cpy     a:ABS16(wRainQueueHead)
@@ -1690,6 +1744,7 @@ ActorProc_34_RainSplashQueue:
 
 ; ----------------------------------------------------------------------------
 ; kind $44: close-up/nest: short 2-frame puff on a changed cell, spawned by $45
+; Frames 0,2 at 16 UI frames each, then frees.
 ActorProc_44_CellPuff:
         txy
         lda     #$00
@@ -1731,6 +1786,7 @@ ActorProc_44_CellPuff_State1:  tyx
 ; ----------------------------------------------------------------------------
 ; kind $45: close-up/nest: pops the x,y ring at $0BC0 (16 pairs, head $029F, tail $02A1; written by
 ; QueueTileRedraw for on-screen cell changes) and spawns a $44 puff there
+; Pop one (x,y) cell from wPuffQueue and spawn kind $44 at cell*16+8. Changes wPuffQueueTail.
 ActorProc_45_CellPuffQueue:
         ldy     a:ABS16(wPuffQueueTail)
         cpy     a:ABS16(wPuffQueueHead)
@@ -1781,6 +1837,8 @@ ActorProc_45_CellPuffQueue:
 
 ; ----------------------------------------------------------------------------
 ; kind $67: close-up: breeder flying off on its mating flight
+; In: ACTOR_ATTR bit 7 = red (palette $1D) else black ($18). Jitters +-4 px, its shadow offset
+; (ACTOR_HEIGHT) grows 1 per UI frame as it rises; freed after 60 UI frames.
 ActorProc_67_FlyAwayBreeder:
         txy
         lda     #$00
@@ -1795,12 +1853,12 @@ ActorProc_67_FlyAwayBreeder:
 ActorProc_67_FlyAwayBreeder_State0:  tyx
         lda     #$3C
         sta     a:ACTOR_TIMER,x
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         bmi     @Skip
         lda     #$18
         bra     @Skip2
 @Skip:  lda     #$1D
-@Skip2:  sta     a:ACTOR_BANK,x
+@Skip2:  sta     a:ACTOR_ATTR,x
         inc     a:ACTOR_STATE,x
         rts
 
@@ -1861,6 +1919,8 @@ ActorProc_67_FlyAwayBreeder_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $66: close-up: spawns $67 from the fly-away queue $0BA0 (FlyAwaySprite)
+; Pop a 4-byte entry (attr, x, y, pad) from wFlyAwayQueue and spawn kind $67 at cell*16+8 with
+; ACTOR_ATTR = attr. Changes wFlyAwayQueueTail.
 ActorProc_66_FlyAwayQueue:
         ldy     a:ABS16(wFlyAwayQueueTail)
         cpy     a:ABS16(wFlyAwayQueueHead)
@@ -1911,12 +1971,14 @@ ActorProc_66_FlyAwayQueue:
         lda     #ACTOR_KIND_FLY_AWAY_BREEDER
         jsl     SpawnActor
         pla
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         plx
         rts
 
 ; ----------------------------------------------------------------------------
 ; kind $35: close-up: antlion (wAntlion*)
+; Draws every antlion (wAntlionCount; wAntlionX/Y in cells, wAntlionSize): a pit of 4 sprites
+; (tiles $20/$24/$60 + centre $42) and the antlion itself from FrameTable by size ($42 = none).
 ActorProc_35_Antlion:
         phx
         lda     #$15
@@ -2021,6 +2083,7 @@ ActorProc_35_Antlion:
         rts
 
 ; ----------------------------------------------------------------------------
+; antlion tile per wAntlionSize ($42 = pit only)
 ActorProc_35_Antlion_FrameTable:  .byte   $42
         .byte   $48
         .byte   $4A
@@ -2030,6 +2093,8 @@ ActorProc_35_Antlion_FrameTable:  .byte   $42
         .byte   $4E
         .byte   $48
 ; kind $36: event popup icon (ShowEventPopup)
+; While wEventPopupIndex >= 0: a 2x2 of 32px sprites (tile $80+) at scroll + ($30,$3F) placed
+; with PutOamSpriteKeepX in OAM slots 0-3 (always on top). Frees itself when the popup closes.
 ActorProc_36_EventPopup:
         lda     a:ABS16(wEventPopupIndex)
         bpl     @Skip
@@ -2038,11 +2103,11 @@ ActorProc_36_EventPopup:
 
 ; ----------------------------------------------------------------------------
 @Skip:  lda     #$99
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     #$0080
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     z:UIDP(wSpriteScrollX)
         clc
         adc     #$0050
@@ -2127,6 +2192,7 @@ ActorProc_36_EventPopup:
 
 ; ----------------------------------------------------------------------------
 ; kind $37: surface map 0 (scenario 6): palette cycle, draws nothing: every 8 frames uploads the next 16-colour row ($01:F673 + $20*n, colours 6-8 rotate) to palette row 5
+; Every 8 frames: ACTOR_TILE += $20 (8 rows), palette row 5 = $01:F673 + ACTOR_TILE.
 ActorProc_37_Map0PaletteCycle:
         txy
         lda     #$00
@@ -2153,10 +2219,10 @@ ActorProc_37_Map0PaletteCycle_State1:  tyx
         sta     a:ACTOR_TIMER,x
         lda     #$00
         xba
-        lda     a:ACTOR_FRAMES,x
+        lda     a:ACTOR_TILE,x
         clc
         adc     #$20
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         phx
         rep     #$20
         .a16
@@ -2173,6 +2239,8 @@ ActorProc_37_Map0PaletteCycle_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $38: house screen: rain drop, spawned by $39
+; Start at a random section of the 7x7 house map (+$30, -$60), fall 2 px left / 4 down per UI
+; frame for 24 frames, then free.
 ActorProc_38_HouseRainDrop:
         txy
         lda     #$00
@@ -2192,7 +2260,7 @@ ActorProc_38_HouseRainDrop_State0:  tyx
         lda     #$07
         jsr     Random
         sta     z:UIDP(wScratch6A)
-        jsr     PostYellowMenuCommand_CellOffset
+        jsr     HouseSectionScreenPos
         rep     #$20
         .a16
         txa
@@ -2246,6 +2314,7 @@ ActorProc_38_HouseRainDrop_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $39: house screen: spawns $38 while wRainActive
+; Every 8 frames while wRainActive: spawn kind $38.
 ActorProc_39_HouseRainSpawner:
         lda     f:wRainActive
         bne     @Skip
@@ -2263,6 +2332,7 @@ ActorProc_39_HouseRainSpawner:
 
 ; ----------------------------------------------------------------------------
 ; kind $46: surface overview: rain drop, spawned by $47
+; Random point on the overview (x 8-$106, y $28-$A6), shown 4 UI frames.
 ActorProc_46_OverviewRainDrop:
         txy
         lda     #$00
@@ -2310,6 +2380,7 @@ ActorProc_46_OverviewRainDrop_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $47: surface overview: spawns $46 while wRainActive
+; Each UI frame while wRainActive: spawn kind $46.
 ActorProc_47_OverviewRainSpawner:
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -2330,6 +2401,9 @@ ActorProc_47_OverviewRainSpawner:
 
 ; ----------------------------------------------------------------------------
 ; kind $3A: black cat walking on the fence (seen, p1)
+; Hidden on view 2. 0-1 wait 192f, appear at ($A4,$50); 2 walk the fence 1 px/2f between x $A4
+; and $F8, turning with sfx $46; 3-5 sit down (frames up to $C6), sit/tail anim, stand up; any
+; click: 6 crouch 64f, 7 jump off (sfx $48, falls with gravity) for 35f, then back to 0.
 ActorProc_3A_HouseCat:
         lda     a:ABS16(wHouseViewMode)
         cmp     #$02
@@ -2377,11 +2451,11 @@ ActorProc_3A_HouseCat_State1:  tyx
         sep     #$20
         .a8
         lda     #$94
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     #$000A
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         jsr     ActorProc_3A_HouseCat_RandomTimer
@@ -2389,6 +2463,7 @@ ActorProc_3A_HouseCat_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; ACTOR_TIMER = 64 + random(64).
 ActorProc_3A_HouseCat_RandomTimer:  lda     #$40
         jsr     Random
         clc
@@ -2407,7 +2482,7 @@ ActorProc_3A_HouseCat_State2:  tyx
         and     #$03
         tay
         lda     ActorProc_3A_HouseCat_WalkFramesA,y
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     z:UIDP(wFrameCounter)
         and     #$01
         bne     @Skip
@@ -2435,9 +2510,9 @@ ActorProc_3A_HouseCat_State2:  tyx
         sta     a:ACTOR_X,x
         sep     #$20
         .a8
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         eor     #$20
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         lda     #$46
         jsl     PlaySfx3
 @Skip2:  .a16
@@ -2461,7 +2536,7 @@ ActorProc_3A_HouseCat_State2:  tyx
 @Skip4:  rep     #$20
         .a16
         lda     #$01C0
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$08
@@ -2492,10 +2567,10 @@ ActorProc_3A_HouseCat_State3:  tyx
 ; ----------------------------------------------------------------------------
 @Skip2:  lda     #$08
         sta     a:ACTOR_TIMER,x
-        lda     a:ACTOR_FRAMES,x
+        lda     a:ACTOR_TILE,x
         clc
         adc     #$02
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         cmp     #$C6
         bne     @Return
         lda     #$80
@@ -2515,7 +2590,7 @@ ActorProc_3A_HouseCat_State4:  tyx
         and     #$03
         tay
         lda     ActorProc_3A_HouseCat_WalkFramesB,y
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         jsr     DrawActor
         jsr     IsActorClicked
         bcc     @Skip
@@ -2532,7 +2607,7 @@ ActorProc_3A_HouseCat_State4:  tyx
 
 ; ----------------------------------------------------------------------------
 @Skip2:  lda     #$C6
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     #$08
         sta     a:ACTOR_TIMER,x
         inc     a:ACTOR_STATE,x
@@ -2561,14 +2636,14 @@ ActorProc_3A_HouseCat_State5:  tyx
 ; ----------------------------------------------------------------------------
 @Skip2:  lda     #$08
         sta     a:ACTOR_TIMER,x
-        lda     a:ACTOR_FRAMES,x
+        lda     a:ACTOR_TILE,x
         sec
         sbc     #$02
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         cmp     #$C0
         bne     @Return
         jsr     ActorProc_3A_HouseCat_RandomTimer
-        stz     a:ACTOR_FRAMES+1,x
+        stz     a:ACTOR_TILE+1,x
         lda     #$02
         sta     a:ACTOR_STATE,x
 @Return:  rts
@@ -2581,9 +2656,9 @@ ActorProc_3A_HouseCat_State6:  tyx
         and     #$06
         clc
         adc     #$E0
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     #$01
-        sta     a:ACTOR_FRAMES+1,x
+        sta     a:ACTOR_TILE+1,x
         jsr     DrawActor
         dec     a:ACTOR_TIMER,x
         beq     @Skip
@@ -2593,7 +2668,7 @@ ActorProc_3A_HouseCat_State6:  tyx
 @Skip:  lda     #$48
         jsl     PlaySfx3
         lda     #$84
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     #$FFFC
@@ -2633,9 +2708,9 @@ ActorProc_3A_HouseCat_State7:  tyx
         and     #$06
         clc
         adc     #$E8
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         lda     #$01
-        sta     a:ACTOR_FRAMES+1,x
+        sta     a:ACTOR_TILE+1,x
         jsr     DrawActor
         dec     a:ACTOR_TIMER,x
         beq     @Skip2
@@ -2647,6 +2722,8 @@ ActorProc_3A_HouseCat_State7:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $3B: small black bird over the fence (seen, p1)
+; Timer runs out: fly right along y $30 at 2 px/f for 128f, pause 64f, fly back left along y $60
+; for 128f (flipped), repeat.
 ActorProc_3B_HouseBird:
         txy
         lda     #$00
@@ -2667,7 +2744,7 @@ ActorProc_3B_HouseBird_State0:  tyx
 
 ; ----------------------------------------------------------------------------
 @Skip:  lda     #$8C
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         lda     #$0000
@@ -2691,7 +2768,7 @@ ActorProc_3B_HouseBird_State1:  tyx
         sta     a:ACTOR_X,x
         sep     #$20
         .a8
-        jsr     ActorProc_3B_HouseBird_BlinkFrame
+        jsr     ActorProc_3B_HouseBird_FlapFrame
         dec     a:ACTOR_TIMER,x
         beq     @Skip
         rts
@@ -2718,7 +2795,7 @@ ActorProc_3B_HouseBird_State2:  tyx
         sep     #$20
         .a8
         lda     #$BC
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         inc     a:ACTOR_STATE,x
         rts
 
@@ -2732,7 +2809,7 @@ ActorProc_3B_HouseBird_State3:  tyx
         sta     a:ACTOR_X,x
         sep     #$20
         .a8
-        jsr     ActorProc_3B_HouseBird_BlinkFrame
+        jsr     ActorProc_3B_HouseBird_FlapFrame
         dec     a:ACTOR_TIMER,x
         beq     @Skip
         rts
@@ -2742,20 +2819,21 @@ ActorProc_3B_HouseBird_State3:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_3B_HouseBird_BlinkFrame:  lda     #$00
+; ACTOR_FRAME from FlapTable by frame counter/4 (mostly glide, two flaps), draw.
+ActorProc_3B_HouseBird_FlapFrame:  lda     #$00
         xba
         lda     z:UIDP(wFrameCounter)
         lsr     a
         lsr     a
         and     #$0F
         tay
-        lda     ActorProc_3B_HouseBird_BlinkTable,y
+        lda     ActorProc_3B_HouseBird_FlapTable,y
         sta     a:ACTOR_FRAME,x
         jsr     DrawActor
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_3B_HouseBird_BlinkTable:  .byte   $00
+ActorProc_3B_HouseBird_FlapTable:  .byte   $00
         .byte   $00
         .byte   $00
         .byte   $00
@@ -2772,6 +2850,9 @@ ActorProc_3B_HouseBird_BlinkTable:  .byte   $00
         .byte   $00
         .byte   $02
 ; kind $3C: never spawned: HDMA wave effect
+; Only in main mode $1E. Builds a 3-entry HDMA table at wWipeHdmaTable pointing into the
+; $01:F773 offset table (moving with the frame counter while wTswShadow != 0) and runs it on
+; channel 1 into BG2HOFS ($210D, 2 regs write-twice, indirect). Writes HDMAEN, DMA regs.
 ActorProc_3C_WaveHdma:
         lda     z:UIDP(wMainMode)
         cmp     #$1E
@@ -2827,6 +2908,9 @@ ActorProc_3C_WaveHdma:
         rts
 
 ; kind $3D: surface map 4: walks across the screen stamping $3E footprints that kill ants (menu command $0D)
+; UI task only. A giant walks across: after the timer, sfx $3C, 60f, then alternating left/right
+; feet (y and y-2/+2) each 6f; every stamp spawns a $3E footprint and kills ants under it
+; (menu command $0D, 2x2 cells). Turns around when x leaves 0-$7F.
 ActorProc_3D_Footsteps:
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -2930,6 +3014,8 @@ ActorProc_3D_Footsteps_State4:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; In: A = y offset (-2/+2). ACTOR_VY = y+A; spawn $3E at cell*16+$10, flipped by walk direction;
+; wStompX/Y/W/H = the 2x2 cells; post command $0D; ACTOR_X += VX; ACTOR_TIMER = 6.
 ActorProc_3D_Footsteps_StampFootprint:  clc
         adc     a:ACTOR_Y,x
         sta     a:ACTOR_VY,x
@@ -2968,10 +3054,10 @@ ActorProc_3D_Footsteps_StampFootprint:  clc
         lda     a:ACTOR_VX,y
         bpl     @Skip
         lda     #$98
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         bra     @Skip2
 @Skip:  lda     #$B8
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
 @Skip2:  tyx
         rep     #$20
         .a16
@@ -2996,6 +3082,7 @@ ActorProc_3D_Footsteps_StampFootprint:  clc
 
 ; ----------------------------------------------------------------------------
 ; kind $3E: footprint left by $3D
+; Sfx $40, shown 16 UI frames, then freed.
 ActorProc_3E_Footprint:
         txy
         lda     #$00
@@ -3031,6 +3118,9 @@ ActorProc_3E_Footprint_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $41: surface map 1: periodically stamps $42 and kills ants there (menu command $0D); invisible human stomper (p1 JOURNAL: $42 shoe prints appear after it)
+; UI task only. After the timer: sfx $3C, 60f, then from (64+rnd64, $3F) stamps a $42 shoe
+; print every 2 frames moving up-left 1 cell, killing ants there (command $0D), until y < 0;
+; then silences the APU port 2 and waits again.
 ActorProc_41_Stomper:
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -3108,6 +3198,7 @@ ActorProc_41_Stomper_State3:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; Spawn $42 at cell*16+8; wStompX/Y/W/H = 2x2 cells; post command $0D; X--, Y--.
 ActorProc_41_Stomper_Stamp:  lda     #$00
         xba
         lda     a:ACTOR_Y,x
@@ -3159,6 +3250,7 @@ ActorProc_41_Stomper_Stamp:  lda     #$00
 
 ; ----------------------------------------------------------------------------
 ; kind $42: shoe-sole footprint (seen, p1)
+; Shown 16 UI frames, then freed.
 ActorProc_42_ShoePrint:
         txy
         lda     #$00
@@ -3192,6 +3284,8 @@ ActorProc_42_ShoePrint_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $3F: scenario select: scenario box x8
+; In: ACTOR_XFRAC = scenario number. Drawn only for scenarios above wScenarioReached (the cover
+; on boxes not yet unlocked (?)).
 ActorProc_3F_ScenarioBox:
         lda     a:ACTOR_XFRAC,x
         cmp     z:UIDP(wScenarioReached)
@@ -3208,6 +3302,7 @@ ActorProc_3F_ScenarioBox:
 
 ; ----------------------------------------------------------------------------
 ; kind $40: scenario select: selection highlight
+; Highlight at ScenarioIconX/Y[wScenario]; odd scenarios use flipped palette $D8.
 ActorProc_40_ScenarioCursor:
         txy
         lda     #$00
@@ -3239,15 +3334,16 @@ ActorProc_40_ScenarioCursor_State1:  lda     #$00
         and     #$01
         bne     @Skip
         lda     #$98
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         bra     @Skip2
 @Skip:  lda     #$D8
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
 @Skip2:  jsr     DrawActor
         rts
 
 ; ----------------------------------------------------------------------------
 ; kind $43: house screen: blinking marker on the current section while wFlownBlack != 0
+; While wFlownBlack != 0: blinking marker (frames 0-6) on wCurSectionX/Y of the house map.
 ActorProc_43_HouseNestMarker:
         lda     wFlownBlack
         beq     @Return
@@ -3256,7 +3352,7 @@ ActorProc_43_HouseNestMarker:
         sta     z:UIDP(wScratch69)
         lda     f:wCurSectionY
         sta     z:UIDP(wScratch6A)
-        jsr     PostYellowMenuCommand_CellOffset
+        jsr     HouseSectionScreenPos
         rep     #$20
         .a16
         txa

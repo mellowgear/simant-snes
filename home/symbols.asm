@@ -62,7 +62,7 @@
 
 ; Routines in other banks (exported there)
 .import BitmapPixelAddr: far, ClearBitmapBuffer: far, DrawHLine_2bpp: far, DrawLine: far
-.import DrawVLine: far, Far_LzssDecompressUnchecked: far, Far_ResetFullGameState: far
+.import FillRect: far, Far_LzssDecompressUnchecked: far, Far_ResetFullGameState: far
 .import Far_ResetLevelState: far, Far_SaveLoadYard: far, Far_SaveWriteYard: far
 .import Far_SaveWriteYard2: far, PopDataBank: far, PrintWrappedText: far, PushDataBank7E: far
 .import ResetActorSlots: far, Save_Checksum: far, SetBitmaskBytes: far
@@ -73,3 +73,5 @@
 .export JmpFatalError: far, JmpPlaySfx3IfIdle: far, JmpPlaySfx3Long: far, Mode7_ScaledCos: far, Mode7_ScaledSin: far
 .export Mode7_SetMatrix: far, Mode7_SetScaleMatrix: far, Mode7_SetScaleY: far, Mode7_SetZoom: far, Mode7_SetZoomTilted: far
 .export Mode7_UpdateView: far, PlaySfx2: far, PlaySfx3: far, QueuePaletteRow: far
+.import SurfaceMapBanks: far, SurfaceMapPtrs: far, TerrainTableBanks: far, TerrainTablePtrs: far	; $04:FF00-$04:FF4F
+.import MetatileTableBanks: far, MetatileTablePtrs: far, MetatileTable9: far	; $04:FF60-$04:FF8F, $04:F200

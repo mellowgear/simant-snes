@@ -28,6 +28,8 @@
 .endscope
 	.incbin "data/unused/filler_04DDA3.bin"	; $04:DDA3
 .include "data/maps/surface_maps.asm"
+.export SurfaceMapBanks: far, SurfaceMapPtrs: far, TerrainTableBanks: far, TerrainTablePtrs: far	; used by home/overview.asm
+.export MetatileTableBanks: far, MetatileTablePtrs: far, MetatileTable9: far
 
 .segment "BANK05"
 EncyclopediaIntroduction1Gfx:

@@ -1,4 +1,10 @@
 ; RunMenu: the text menus (cursor row in wMenuCursor, pad or mouse) and their helpers.
+
+; Modal text menu. A = box width, X = left column, wBoxTop = top row, Y = item list (bank 1 (?)): count byte,
+; then a text pointer per item. Draws the box, then the cursor's row picks the item.
+; Confirm: A button / left click on an item. Cancel: B / right click.
+; Out: carry set = chosen, wMenuCursor = item; carry clear = cancelled.
+; Saves and restores wTextAttr, the cursor limits and wDpadCursorSpeed; wMenuSelection = $FFFF.
 RunMenu:  .a8
         sta     z:UIDP(wMenuCursor)
         lda     z:UIDP(wTextAttr)
@@ -68,7 +74,7 @@ RunMenu:  .a8
         and     #$80
         bne     @confirm
         bra     @checkCancel
-        bra     @confirm
+        bra     @confirm                ; unreachable
 @mouseConfirm:  lda     a:ABS16(wMouseButtonsPressed)
         and     #$01
         bne     @confirm
@@ -107,7 +113,7 @@ RunMenu:  .a8
         jmp     @inputLoop
 
 ; ----------------------------------------------------------------------------
-        bra     @cancel
+        bra     @cancel                 ; unreachable
 @mouseCancel:  lda     a:ABS16(wMouseButtonsPressed)
         and     #$02
         bne     @cancel
@@ -136,7 +142,7 @@ RunMenu:  .a8
         rts
 
 ; ----------------------------------------------------------------------------
-; blink selected menu item 5 times between palettes $2E/$2F
+; Blink item wMenuCursor 5 times between wMenuPalette and wMenuHighlightPalette (4 frames each).
 FlashMenuCursor:  lda     #$04
         sta     z:UIDP(wLoopCounter)
 @Loop:  lda     #$04
@@ -156,7 +162,8 @@ FlashMenuCursor:  lda     #$04
         rts
 
 ; ----------------------------------------------------------------------------
-; X = pos, A = height, Y = item list: compute menu box bounds
+; X = left column, A = width, Y = item list (wBoxTop already set): set wBox* and cursor
+; limits (cursor locked to the column right of the box), then draw the empty box.
 SetupMenuBox:  stx     z:UIDP(wBoxLeft)
         clc
         adc     z:UIDP(wBoxLeft)
@@ -225,14 +232,14 @@ SetupMenuBox:  stx     z:UIDP(wBoxLeft)
         rts
 
 ; ----------------------------------------------------------------------------
-; draw menu item wMenuCursor (if in range) in palette $8C
+; Draw item wMenuCursor's text in its box row with wTextAttr; nothing if out of range.
 DrawMenuCursorItem:  lda     z:UIDP(wMenuCursor)
         cmp     [wMenuItems-$7E0100]
-        bcc     @outOfRange
+        bcc     @inRange
         rts
 
 ; ----------------------------------------------------------------------------
-@outOfRange:  clc
+@inRange:  clc
         adc     z:UIDP(wBoxTop)
         xba
         lda     z:UIDP(wBoxLeft)

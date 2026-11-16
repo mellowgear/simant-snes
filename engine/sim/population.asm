@@ -242,8 +242,7 @@ CountPopulations:
 ; UpdateColonyStats: refreshes the control-panel percentages from the census.
 ; Caste auto ($88 != 0): $7E/$80/$82/$84 = 100 * workers/soldiers/males/females / total.
 ; Behaviour auto (wBlackUseBehaviorTable): $8A/$8C/wNurseRatio = 100 * surface group
-; forage/dig/nurse / their sum. Note the UI names $8A wDiggerRatio and $8C wForagerRatio,
-; the reverse of the group names here; one of the two namings is wrong (?).
+; forage/dig/nurse / their sum. ($8A = wForagerRatio, $8C = wDiggerRatio.)
 UpdateColonyStats:
         pha
         lda     $88

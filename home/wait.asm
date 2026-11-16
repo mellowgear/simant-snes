@@ -1,6 +1,8 @@
 ; WaitSeconds, intro caption helpers and InitGameState (boot-time defaults: sound on, menu state, PPU).
 
 ; ----------------------------------------------------------------------------
+; Wait until wClockSeconds reaches (A + current) mod 60, one WaitFrame at a time.
+; A must be under 60; A = 0 returns at once.
 WaitSeconds:
         clc
         adc     z:UIDP(wClockSeconds)
@@ -41,7 +43,8 @@ ShowCaptionWaitSeconds:  pha
         rts
 
 ; ----------------------------------------------------------------------------
-; clear bitmap and print wrapped text Y as caption, queue VRAM job z:UIDP(wMenuCursor)
+; Clear the text bitmap and print wrapped text Y (bank $C0 (?)) at $A420, then queue
+; NMI job $1A, which chains $1A-$1D to upload the bitmap over four frames.
 PrintCaption:  phy
         jsr     WaitFrame
         jsl     PushDataBank7E
@@ -88,7 +91,9 @@ LoadCaptionAltGfx:  lda     #^IntroCaptionTilesGfx
         rts
 
 ; ----------------------------------------------------------------------------
-; reset PPU and clock, set mode 1 BG/OBJ setup for cutscenes
+; Cutscene PPU setup: ResetPpuState, clock to 0, BG mode 1 (BG3 priority), OBJ 16/32 at $4000,
+; text colours 1/2/3, clear the bitmap and VRAM $4000 ($2000 bytes), BG3 map $7800 filled
+; with incrementing tiles from $2000 (the bitmap as a tilemap).
 InitCutscenePpu:  jsr     ResetPpuState
         stz     z:UIDP(wClockSeconds)
         stz     z:UIDP(wClockFrames)
@@ -124,7 +129,9 @@ InitCutscenePpu:  jsr     ResetPpuState
         rts
 
 ; ----------------------------------------------------------------------------
-; called once from ResetMain
+; Boot defaults, once from ResetMain (forced blank). Applies PpuInitTable, NMI+auto-joypad
+; on, sound/music enabled, RNG seeds, graph slots, panel open, uploads the SPC driver, sets
+; mouse speed, then ValidateSramSignature. wUnused0031/0145/0269 are written but never read.
 InitGameState:  lda     #$80
         sta     INIDISP
         jsr     ApplyRamInitTable
@@ -138,7 +145,7 @@ InitGameState:  lda     #$80
         jsr     SetCursorLimitsFullScreen
         lda     #$01
         sta     a:ABS16(wTextBoxBorders)
-        stz     a:ABS16(wUnk0031)
+        stz     a:ABS16(wUnused0031)
         lda     #$28
         sta     a:ABS16(wMenuHighlightPalette)
         lda     #$2C
@@ -147,10 +154,10 @@ InitGameState:  lda     #$80
         lda     #$04
         sta     z:UIDP(wDpadCursorSpeed)
         stz     a:ABS16(wOverviewKind)
-        stz     a:ABS16(wPlayActive)
+        stz     a:ABS16(wInCloseUp)
         stz     a:ABS16(wScentView)
         stz     z:UIDP(wSpriteShadowOffset)
-        stz     z:UIDP(wUnk0145)
+        stz     z:UIDP(wUnused0145)
         stz     a:ABS16(wMouseSpeedSetting)
         stz     z:UIDP(wTickerActive)
         lda     #$FF
@@ -175,7 +182,7 @@ InitGameState:  lda     #$80
         sta     a:ABS16(wControlPanelNumbers)
         sta     a:ABS16(wPanelOpen)
         lda     #$00
-        sta     a:ABS16(wUnk0269)
+        sta     a:ABS16(wUnused0269)
         lda     #$00
         sta     $7FE745
         rep     #$20
@@ -202,7 +209,8 @@ InitGameState:  lda     #$80
         rts
 
 ; ----------------------------------------------------------------------------
-; if SRAM $7FB0 signature differs from ROM, rewrite it and erase all slots
+; Compare the 16-byte "TOMCAT SYSTEM   " string at $01:9893 with sTomcatSignature in SRAM.
+; Any mismatch (first boot, dead battery) rewrites it and erases save slots 3..0.
 ValidateSramSignature:  ldy     #$0000
         ldx     #$0000
 @Loop:  lda     $19893,x
@@ -224,9 +232,10 @@ ValidateSramSignature:  ldy     #$0000
 @done:  rts
 
 ; ----------------------------------------------------------------------------
-; apply (addr16, value) byte pairs from PpuInitTable until zero
+; Apply PpuInitTable: (addr lo, addr hi, value) triples, ending when addr hi is 0.
+; Writes the value to addr (all PPU registers $21xx).
 ApplyRamInitTable:  ldx     #$0000
-@Loop:  lda     $198A3,x
+@Loop:  lda     f:PpuInitTable,x
         inx
         sta     z:UIDP(wTextPtr)
         lda     PpuInitTable,x

@@ -43,7 +43,9 @@ or a counter), indexed by X. The code runs with the data bank set to `$7F`.
 - [Red dead-end workers write a state into the wrong slot](#red-dead-end-workers-write-a-state-into-the-wrong-slot)
 - [Unused and dead code](#unused-and-dead-code)
 - [Where the manual is wrong](#where-the-manual-is-wrong)
+- [Home](#home)
 - [Sim core](#sim-core)
+- [UI](#ui)
 
 
 ## Trail follower clears creature 0's scent budget instead of its own
@@ -384,7 +386,7 @@ Not bugs in play, but code the shipped game can never run (**reported**):
   nothing ever sets `$7FEB4E` (it is only cleared, at `$03:8869`), and the Full Game handler (`$00:A787`)
   ignores that bit anyway. The real win is B.Area (`$7E02ED`) = 49 and R.Area (`$7E02EF`) = 0: every one of the
   49 cells holds black ants and none holds red. There is no human counter; "drove out the humans" is only text.
-  (Found in the code by the c5 play run. The ending has not yet been reached by legitimate play.)
+  (Found in the code by the c5 play run; the win flow is in `docs/full_game_win.md`.)
 - **`$7FE73C`** is counted up by the Full Game background pass but never read.
 - **Dead conditionals:** `$03:984E` (`bne` to the next instruction), `$03:DD1A-DD1E` (both paths meet), and the
   "energy below 10" test at `$03:B1C2`, already covered by an earlier "30 or less" test.
@@ -467,8 +469,9 @@ queued after the last `$6x` entry), so two popups in one UI frame show only the 
 
 - **Drain period above 63 is capped (Verified (code)).** `YA_Tick_Normal` drains when `wYellowDrainCounter & $3F` is 0,
   so any `wYellowDrainPeriod` > 63 still drains every 64 ticks.
-- **Fight outcome by kind compare (?).** `FightYellowAnt` scores a win when the winner's kind equals `wYellowKind`;
-  a lost fight against an opponent whose flags byte equals the yellow's kind would count as a win. Kill counters
+- **Fight outcome by kind compare (Verified (code)).** `FightYellowAnt` scores a win when the winner's kind equals `wYellowKind`.
+  That byte has no colony bit, so a red-side yellow (`wYellowColony` != 0) losing to a black ant of its own kind
+  with heading 0 (flags = kind<<3) counts as a win. A black yellow can't hit it: red flags have bit 7 set. Kill counters
   also assume the yellow is black (wins always bump `wRedKilled`).
 
 ## Full Game
@@ -476,3 +479,62 @@ queued after the last `$6x` entry), so two popups in one UI frame show only the 
 **`wYardSectionCellsLast` only keeps the red count.** **Verified (code).** `Yard_SectionSim` stores
 `wBlackCells` and then `wRedCells` to the same word; the first test after it is dead (every path reaches the
 store).
+
+## Home
+
+- **Fast mouse speed can flip a delta's sign (Verified (code)).** `RotateMouseSpeedBits` doubles a
+  sign+magnitude delta with `asl` and re-ORs the sign; a magnitude of $40 or more shifts into bit 7, so a fast
+  rightward/downward flick at x2/x4 reads as movement the other way.
+- **NMI VRAM job $24 never clears itself (Verified (code)).** Unlike every other job it leaves `wNmiVramJob` set, so its
+  $200-byte MVN copy repeats each frame until another job replaces it. Only the iris wipe starts it; harmless.
+- **Status "Fights Won" shows the black loss share (Verified (code)).** `GM_Status_Init` prints
+  `wStatBlackKilled / (wStatBlackKilled + wStatRedKilled)`, and `FightWinner` (and yellow deaths) bump the
+  LOSER's counter, so a winning colony reads low.
+- **Sound test prints signs backwards (Verified (code)).** `PrintSigned16` adds `-` to positive values and prints
+  negatives as bare magnitudes.
+- **Slot loads check only part of the record (Verified (code)).** `LoadGameFromSlot` never range-checks hours or
+  the scenario byte, and a failed check leaves the clock half overwritten.
+- **Dead code.** `RunMenu` has two unreachable `bra` instructions; `NmiVramJob0B` clears `wNmiVramJob` twice.
+  The mouse BIOS credit strings in `home/mouse.asm` are never read.
+  `GM_CloseUp_Init` compares `wYellowKind` with $60 and ignores the result; `main_menu`, `game_over` have
+  more unreachable `bra`s.
+
+## Home: views
+
+- **"Summarize?" ignores the answer (Verified (code)).** When a Full Game save is too big, `GameMenu_Save`
+  ($00:9E1B) asks "Save data is too big. Summarize?" but only loops on cancel; Yes and No both go on to
+  `Far_SaveWriteYard2` (the summarized save). The choice in `wMenuCursor` is never read.
+- **Right-clicking a nest entrance keeps the old click command (?).** In `BlackNest_HandleClick` /
+  `RedNest_HandleClick`, an empty cell of terrain $2E or $5D returns without writing `wClickCommand`, so
+  the previous click's command stays.
+- **Dead code.** Unreachable `bra` in `MapView_ClickJump`, `GM_House` and `House_CancelOrExit` (with a dead
+  `wMenuSelection` reset); `rts` after the loop in `CopyStringToBuffer`. Unreferenced fragments: a palette
+  colour push and `VMAIN=$81` and an 8x8 multiply in `home/video.asm`; a CellIndexScent copy in
+  `home/overview.asm`; two text helpers and 24 code bytes after `HexDigits` in `home/text.asm`.
+
+## UI: actors
+
+- **Mating-flight wing draw falls into the bob routine (Verified (code)).** `DrawActorSpriteFlicker` has no
+  `rts` and runs on into `ActorBobSin` with whatever A and Y `DrawActorSprite` left, so the $18/$19 ants'
+  bob phase gets an extra garbage step each frame (jittery bob (?)).
+- **Spider actor keeps running the frame it resets (Verified (code)).** `ActorProc_1E_Spider_State2` sets
+  state 0 when the spider goes inactive but doesn't return; if `wSpiderState` is 5 that frame, the `inc`
+  lands on state 1, skipping the wait for `wSpiderActive`.
+- **Unused kind $14 draws itself twice per frame (Verified (code)).** The handler calls its draw before the
+  state jump and every state draws again.
+- **Dead code.** Unreachable `bra` in `ActorProc_01_CutsceneSkip`; dead `lda wMowerDir` in
+  `ActorProc_48_MowerCloseUp`; 16 unreferenced bytes after `ActorProc_17_Firefly`.
+## UI
+
+- **Tutorial step $23 never waits (Verified (code)).** Its check in `engine/ui/tutorial.asm` lost its
+  `lda wMainMode`: the `and #$FF / cmp #$25` sits after an `rtl` and the table points past it, so "Select the
+  third icon..." is followed at once by the next step.
+- **Tutorial step $24 compares with a stale mark (Verified (code)).** `TutorialCheck_24` waits for forager+digger ratios to
+  differ from `wTutorialMark`, but the ratio snapshot is taken by step $25's message, after the check; at
+  step $24 the mark still holds step $1A's yellow x+y (no step between writes it), so the step passes almost at once.
+- **Bitmap mode 3 has no line or rectangle (Verified (code)).** `DrawLine` and `FillRect` dispatch on
+  `wBitmapMode` through 3-entry tables; in mode 3 they would jump through the following code bytes. Nothing
+  calls them in mode 3.
+- **Dead code.** `$04:97BD-$98E7` in `bitmap.asm` (vertical lines and rectangle outlines for modes 0-2) is
+  never called; `DecompressZeroRLE` has an unreachable `bra`; `TutorialCheck_2F`/`_34` end in unreachable
+  `lda #0 / rtl`.

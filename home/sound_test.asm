@@ -34,6 +34,9 @@ GM_SoundTest:  jsr     DisableNmi
         stz     a:ABS16(wSoundTestValues+3)
         stz     a:ABS16(wSoundTestValues+4)
         stz     z:UIDP(wMenuCursor)
+; Up/Down pick row 0-4. Held keys repeat after 16 frames, then every 8: Y -1, A +1,
+; B -$10, X +$10. Start: rows 0-3 write the value to APUIO0-3; row 4 loads that sound
+; set and shows its two results. Select returns to the main menu (mode $16).
 @Loop:  jsr     WaitFrame
         jsr     DrawApuPortValues
         lda     z:UIDP(wJoyPressed+1)
@@ -165,7 +168,8 @@ GM_SoundTest:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; print signed 16-bit value as sign + hex
+; A16 = value, X = wTextBuffer offset: append sign and hex digits plus suffix $8C10.
+; The sign is backwards: negatives print as their magnitude, positives get a '-'.
 PrintSigned16:  xba
         bpl     @highBitClear
         xba
@@ -197,7 +201,8 @@ PrintSigned16:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; sound test: print APUIO0-3 values as hex
+; Print the APUIO0-3 read-backs (column $12) and the five edit values (column $15) in hex;
+; the row cursor blinks every 16 frames.
 DrawApuPortValues:  lda     #$2C
         sta     z:UIDP(wTextAttr)
         ldx     #$0A12

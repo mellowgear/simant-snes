@@ -29,10 +29,12 @@
 .include "home/messages.asm"
 .include "home/mouse.asm"
 .include "home/overview.asm"
-	; $00:EBD6-$00:FFBF: never referenced. Mostly the development tool's fill pattern ($AA/$EA-style bytes);
-	; $00:EF40-$00:FEFF holds a checkerboard of $08/$09 (and $28/$29) byte pairs, apparently a leftover
+	; $00:EBD6-$00:EEFF: never referenced. Mostly the development tool's fill pattern ($AA/$EA-style bytes);
+	; $00:EF40-$00:FEFF (inside NestBackground) holds a checkerboard of $08/$09 (and $28/$29) byte pairs, apparently a leftover
 	; tile map. Kept verbatim.
-	.incbin "data/unused/filler_00EBD6.bin"
+	.incbin "data/unused/filler_00EBD6.bin", 0, $EF00-$EBD6
+NestBackground:	; $00:EF00, 64 cells wide; read by DrawNestBaseTilemap through MetatileTable9
+	.incbin "data/unused/filler_00EBD6.bin", $EF00-$EBD6
 
 .segment "HEADER"
 .include "home/header.asm"

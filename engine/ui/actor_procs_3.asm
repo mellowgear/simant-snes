@@ -14,6 +14,7 @@ ActorProc_4B_HumanHand:
         .addr   ActorProc_4B_HumanHand_State2
         .addr   ActorProc_4B_HumanHand_State3
 ; ----------------------------------------------------------------------------
+; Remember the spawn point (ACTOR_VX/VY = home x/y).
 ActorProc_4B_HumanHand_State0:  tyx
         lda     a:ACTOR_X,x
         sta     a:ACTOR_VX,x
@@ -23,6 +24,9 @@ ActorProc_4B_HumanHand_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Wait ACTOR_TIMER frames (first time: 256), then pick a target cell near home: x +-4, y +-16
+; cells; ACTOR_XFRAC/YFRAC = target cell, ACTOR_X/Y = cell*16+32 px. Hover 64 frames.
+; All states only count on the UI task's frames (wCurrentTask 4).
 ActorProc_4B_HumanHand_State1:  tyx
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -80,11 +84,13 @@ ActorProc_4B_HumanHand_State1:  tyx
         lda     #$40
         sta     a:ACTOR_TIMER,x
         lda     #$9A
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         inc     a:ACTOR_STATE,x
         rts
 
 ; ----------------------------------------------------------------------------
+; Hover (blinking), then slam: sfx $3E, stomp a 4x4-cell area at the target (wStompX/Y/W/H) via
+; yellow menu command $0D; hold 64 frames.
 ActorProc_4B_HumanHand_State2:  tyx
         lda     a:ABS16(wCurrentTask)
         cmp     #$04
@@ -102,7 +108,7 @@ ActorProc_4B_HumanHand_State2:  tyx
 
 ; ----------------------------------------------------------------------------
 @Skip3:  lda     #$9E
-        sta     a:ACTOR_BANK,x
+        sta     a:ACTOR_ATTR,x
         lda     #$3E
         jsl     PlaySfx3
         inc     a:ACTOR_STATE,x
@@ -124,6 +130,7 @@ ActorProc_4B_HumanHand_State2:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Hold the hand down, then back to state 1 for the next squash.
 ActorProc_4B_HumanHand_State3:  tyx
         jsr     DrawActorByBankMode
         lda     a:ABS16(wCurrentTask)
@@ -151,6 +158,7 @@ ActorProc_4C_WinWingedAnt:
 @StateTable:  .addr   ActorProc_4C_WinWingedAnt_State0
         .addr   ActorProc_4C_WinWingedAnt_State1
 ; ----------------------------------------------------------------------------
+; Start rising at 2.5 px/frame.
 ActorProc_4C_WinWingedAnt_State0:  tyx
         rep     #$20
         .a16
@@ -163,6 +171,8 @@ ActorProc_4C_WinWingedAnt_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Draw 2x2 big sprites (64 px apart), drift left 2 px and up by VY, slowing by 4/256 a frame
+; until VY would go negative.
 ActorProc_4C_WinWingedAnt_State1:  tyx
         jsr     DrawActor
         rep     #$20
@@ -247,6 +257,7 @@ ActorProc_60_LandingQueen:
         .addr   ActorProc_60_LandingQueen_State1
         .addr   ActorProc_60_LandingQueen_State2
 ; ----------------------------------------------------------------------------
+; Fall speed 2.5 px/frame.
 ActorProc_60_LandingQueen_State0:  tyx
         rep     #$20
         .a16
@@ -259,6 +270,7 @@ ActorProc_60_LandingQueen_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Glide left 1 px a frame and down, braking by 8/256 until the speed turns negative.
 ActorProc_60_LandingQueen_State1:  tyx
         jsr     DrawActor
         rep     #$20
@@ -290,6 +302,7 @@ ActorProc_60_LandingQueen_State1:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; Landed: just draw.
 ActorProc_60_LandingQueen_State2:  tyx
         jsr     DrawActor
         rts
@@ -315,6 +328,7 @@ ActorProc_61_QueenShedsWings_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Hold for ACTOR_TIMER (spawn value) frames.
 ActorProc_61_QueenShedsWings_State1:  tyx
         jsr     DrawActor
         dec     a:ACTOR_TIMER,x
@@ -328,6 +342,7 @@ ActorProc_61_QueenShedsWings_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Every 16 frames show the next of 7 wing-shedding frames (FrameTable), then stop.
 ActorProc_61_QueenShedsWings_State2:  tyx
         jsr     DrawActor
         dec     a:ACTOR_TIMER,x
@@ -378,6 +393,7 @@ ActorProc_4D_EndingHouseDarken:
         .addr   ActorProc_4D_EndingHouseDarken_State2
         .addr   ActorProc_4D_EndingHouseDarken_State3
 ; ----------------------------------------------------------------------------
+; Wait 120 frames before the first step.
 ActorProc_4D_EndingHouseDarken_State0:  tyx
         lda     #$78
         sta     a:ACTOR_TIMER,x
@@ -398,6 +414,7 @@ ActorProc_4D_EndingHouseDarken_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Every 30 frames switch to the next of 8 darker house tiles (OamTable, words).
 ActorProc_4D_EndingHouseDarken_State2:  tyx
         jsr     DrawActor
         dec     a:ACTOR_TIMER,x
@@ -418,7 +435,7 @@ ActorProc_4D_EndingHouseDarken_State2:  tyx
         rep     #$20
         .a16
         lda     ActorProc_4D_EndingHouseDarken_OamTable,y
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         lda     #$1E
@@ -448,6 +465,7 @@ ActorProc_4D_EndingHouseDarken_State3:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $4E: mode $3D "Ha ha ha ha": controller, draws nothing (parked at 8192,8192 in d1_gameover_red_ants_haha)
+; BG1 vertical scroll toggles between two values every 16 frames (the ants' laughing shake).
 ActorProc_4E_HaHaController:
         lda     z:UIDP(wFrameCounter)
         and     #$10
@@ -460,6 +478,7 @@ ActorProc_4E_HaHaController:
 
 ; ----------------------------------------------------------------------------
 ; kind $4F: mode $3D: giant red ant sprite crawling over the swarm
+; Crawl up-left (x every other frame); 3-frame walk cycle, 4 frames each.
 ActorProc_4F_HaHaGiantAntA:
         lda     z:UIDP(wFrameCounter)
         and     #$01
@@ -487,6 +506,7 @@ ActorProc_4F_HaHaAntA_Data:  .byte   $00
         .byte   $08
         .byte   $80
 ; kind $50: mode $3D: second giant red ant sprite (d1_gameover_red_ants_haha)
+; Same, crawling down-left.
 ActorProc_50_HaHaGiantAntB:
         lda     z:UIDP(wFrameCounter)
         and     #$01
@@ -543,6 +563,8 @@ ActorProc_51_EndingFigureA_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Run right 1 px a frame (4-frame cycle), gone at x >= $F0. Delay before: 64 frames.
+; Woman: 32 frames, 1 px; boy: 128, 2 px; dog: 192, 3 px.
 ActorProc_51_EndingFigureA_State2:  tyx
         inc     a:ACTOR_X,x
         lda     z:UIDP(wFrameCounter)
@@ -703,6 +725,7 @@ ActorProc_54_EndingFigureD_State2:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $55: Full Game ending mode $36: foreground bushes (3 sprites from fence_yard_bushes at VRAM $5000) the family runs behind
+; Three sprites at x, x+32, x+96 (tiles +4 each).
 ActorProc_55_EndingBushes:
         jsr     DrawActor
         rep     #$20
@@ -746,6 +769,7 @@ ActorProc_56_SaveAnim:
 @StateTable:  .addr   ActorProc_56_SaveAnim_State0
         .addr   ActorProc_56_SaveAnim_State1
 ; ----------------------------------------------------------------------------
+; Park at screen (128,144).
 ActorProc_56_SaveAnim_State0:  tyx
         rep     #$20
         .a16
@@ -766,6 +790,8 @@ ActorProc_56_SaveAnim_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Every 8 frames step a 48-entry frame script (Table) and queue yellow-ant gfx frame $76+n
+; (the walking ant). Freed when the save finishes (wSimTaskState 0).
 ActorProc_56_SaveAnim_State1:  tyx
         dec     a:ACTOR_TIMER,x
         bne     @Skip2
@@ -784,7 +810,7 @@ ActorProc_56_SaveAnim_State1:  tyx
         clc
         adc     #$76
         sta     z:UIDP(wYellowGfxFrame)
-        jsr     ActorProc_1D_YellowAnt_DrainQueue
+        jsr     ActorProc_1D_YellowAnt_LoadGfxFrame
 @Skip2:  jsr     DrawActor
         lda     a:ABS16(wSimTaskState)
         bne     @Return
@@ -841,6 +867,7 @@ ActorProc_56_SaveAnim_Table:  .byte   $00
         .byte   $01
         .byte   $01
 ; kind $62: Mode 7 matrix/view refresh
+; Recompute the Mode 7 matrix and view every frame.
 ActorProc_62_Mode7Refresh:
         jsl     Mode7_SetMatrix
         jsl     Mode7_UpdateView
@@ -860,6 +887,8 @@ ActorProc_64_WingZoomMode7:
 
 ; ----------------------------------------------------------------------------
 ; kind $59: save/load: the yellow "Saving. Please wait." progress bar at tile $0D09, percent = bytes done / wCompressLength
+; Every 8 frames: percent = bytes written (wGfxBuffer2+$120E) * 100 / wCompressLength, drawn
+; as a bar. Freed when wSimTaskState leaves 2.
 ActorProc_59_SaveProgressBar:
         lda     z:UIDP(wFrameCounter)
         and     #$07
@@ -873,7 +902,7 @@ ActorProc_59_SaveProgressBar:
         sta     z:UIDP(wMulDivB)
         sep     #$20
         .a8
-        jsr     ActorProc_59_SaveProgressBar_Divide
+        jsr     ActorProc_59_SaveProgressBar_Multiply
         rep     #$20
         .a16
         lda     z:UIDP(wMulDivResult)
@@ -885,7 +914,7 @@ ActorProc_59_SaveProgressBar:
         stz     z:UIDP(wMulDivB+2)
         sep     #$20
         .a8
-        jsr     ActorProc_59_SaveProgressBar_PercentOf
+        jsr     ActorProc_59_SaveProgressBar_Divide32
         ldx     #$0D09
         lda     z:UIDP(wMulDivResult)
         jsr     ActorProc_59_SaveProgressBar_DrawPercent
@@ -897,6 +926,8 @@ ActorProc_59_SaveProgressBar:
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; A = percent (capped at 100): one full tile ($FF) per 8%, a partial tile $F7+rest, then two
+; blank tiles, queued on wVramWriteList with palette wMenuHighlightPalette.
 ActorProc_59_SaveProgressBar_DrawPercent:  cmp     #$64
         bcc     @Skip
         lda     #$64
@@ -930,6 +961,7 @@ ActorProc_59_SaveProgressBar_DrawPercent:  cmp     #$64
         rts
 
 ; ----------------------------------------------------------------------------
+; Queue the VRAM address of the bar's first tile (row/column from X (?)) on wVramWriteList.
 ActorProc_59_SaveProgressBar_TileAddr:  rep     #$20
         .a16
         txa
@@ -955,7 +987,8 @@ ActorProc_59_SaveProgressBar_TileAddr:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_59_SaveProgressBar_Divide:  rep     #$20
+; wMulDivResult (32) = wMulDivA * wMulDivB (16x16, shift and add).
+ActorProc_59_SaveProgressBar_Multiply:  rep     #$20
         .a16
         stz     z:UIDP(wMulDivResult)
         stz     z:UIDP(wMulDivResult+2)
@@ -978,7 +1011,8 @@ ActorProc_59_SaveProgressBar_Divide:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-ActorProc_59_SaveProgressBar_PercentOf:  rep     #$20
+; wMulDivResult = wMulDivA / wMulDivB, remainder in wMulDivRemainder (32-bit). Divide by 0 gives 0.
+ActorProc_59_SaveProgressBar_Divide32:  rep     #$20
         .a16
         stz     z:UIDP(wMulDivResult)
         stz     z:UIDP(wMulDivResult+2)
@@ -1026,6 +1060,7 @@ ActorProc_58_WinGiantAnt:
 @StateTable:  .addr   ActorProc_58_WinGiantAnt_State0
         .addr   ActorProc_58_WinGiantAnt_State1
 ; ----------------------------------------------------------------------------
+; ACTOR_VY = resting height.
 ActorProc_58_WinGiantAnt_State0:  tyx
         rep     #$20
         .a16
@@ -1037,6 +1072,8 @@ ActorProc_58_WinGiantAnt_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Sink to y $38 (1 px per 2 frames); flap the wings (tiles alternate every 2 frames, mirrored
+; pair 64 px apart), bob the body (ActorBobSin) and draw it 3x3.
 ActorProc_58_WinGiantAnt_State1:  tyx
         lda     z:UIDP(wFrameCounter)
         and     #$01
@@ -1086,6 +1123,7 @@ ActorProc_58_WinGiantAnt_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $74: win cutscene mode $30: row of sprites at y=-8 drawing the horizon (house, trees) above the Mode 7 ground
+; Eight 32 px sprites in a row.
 ActorProc_74_WinHorizonBand:
         jsr     DrawActor
         rep     #$20
@@ -1167,6 +1205,7 @@ ActorProc_5A_SunburstAntA:
         .addr   ActorProc_5A_SunburstAntA_State1
         .addr   ActorProc_5A_SunburstAntA_State2
 ; ----------------------------------------------------------------------------
+; Antennae still for 40-59 frames (ACTOR_XFRAC = head tile $88).
 ActorProc_5A_SunburstAntA_State0:  tyx
         lda     #$88
         sta     a:ACTOR_XFRAC,x
@@ -1195,6 +1234,7 @@ ActorProc_5A_SunburstAntA_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Twitch the antennae (tiles $88/$8C every 4 frames) for 20-29 frames, then rest again.
 ActorProc_5A_SunburstAntA_State2:  tyx
         lda     z:UIDP(wFrameCounter)
         and     #$04
@@ -1220,6 +1260,8 @@ ActorProc_5A_SunburstAntA_State2:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Body sprite, tile $80 below, the head tile ACTOR_XFRAC to the right, tile $C8 under that.
+; 5B mirrors it (h-flip attr $30).
 ActorProc_5A_SunburstAntA_DrawPair:  jsr     DrawActor
         rep     #$20
         .a16
@@ -1377,6 +1419,7 @@ ActorProc_5C_StoryWorkerA:
         .addr   ActorProc_5C_StoryWorkerA_State1
         .addr   ActorProc_5C_StoryWorkerA_State2
 ; ----------------------------------------------------------------------------
+; Walk right 2 px a frame for 64 frames while BG1 pans left 1 px per 4 frames.
 ActorProc_5C_StoryWorkerA_State0:  tyx
         ldy     #$0000
         sty     z:UIDP(wBG1HOfsShadow)
@@ -1413,6 +1456,7 @@ ActorProc_5C_StoryWorkerA_State1:  tyx
 
 ; ----------------------------------------------------------------------------
 ActorProc_5C_StoryWorkerA_State2:  tyx
+; Body from 4 sprites around the actor plus a leg tile ($08) under it.
 ActorProc_5C_StoryWorkerA_Draw:  lda     #$FF
         xba
         lda     #$C0
@@ -1488,6 +1532,7 @@ ActorProc_5D_StoryWorkerB:
         .addr   ActorProc_5D_StoryWorkerB_State1
         .addr   ActorProc_5D_StoryWorkerB_State2
 ; ----------------------------------------------------------------------------
+; Mirror of 5C: walk left, pan right.
 ActorProc_5D_StoryWorkerB_State0:  tyx
         ldy     #$0000
         sty     z:UIDP(wBG1HOfsShadow)
@@ -1620,6 +1665,7 @@ ActorProc_5E_StoryWingedAnt_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Take off: accelerate upward 16/256 px a frame; freed once y wraps above the screen.
 ActorProc_5E_StoryWingedAnt_State2:  tyx
         rep     #$20
         .a16
@@ -1664,6 +1710,7 @@ ActorProc_5F_WingedMales:
 @StateTable:  .addr   ActorProc_5F_WingedMales_State0
         .addr   ActorProc_5F_WingedMales_State1
 ; ----------------------------------------------------------------------------
+; Fly toward (VX, VY) = ($80,$20): see ApproachTarget.
 ActorProc_5F_WingedMales_State0:  tyx
         stz     a:ACTOR_XFRAC,x
         stz     a:ACTOR_YFRAC,x
@@ -1682,6 +1729,7 @@ ActorProc_5F_WingedMales_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Every 8 frames show the next of 4 frames (FlipTable), then hold the last.
 ActorProc_5F_WingedMales_State1:  tyx
         jsr     ActorProc_5F_WingedMales_ApproachTarget
         jsr     DrawActor
@@ -1709,6 +1757,8 @@ ActorProc_5F_WingedMales_FlipTable:  .byte   $00
         .byte   $08
         .byte   $80
         .byte   $88
+; Ease toward the target in ACTOR_VX/VY: move 1/32 of the remaining distance per axis
+; (arithmetic shift right 5 with fraction).
 ActorProc_5F_WingedMales_ApproachTarget:  stz     z:UIDP(wScratch69)
         rep     #$20
         .a16
@@ -1783,6 +1833,7 @@ ActorProc_5F_WingedMales_ApproachTarget:  stz     z:UIDP(wScratch69)
 
 ; ----------------------------------------------------------------------------
 ; kind $68: autumn mode $3E: smoke
+; Every 4 frames spawn a smoke puff at a random x 16..239, 32 px below the sprite scroll.
 ActorProc_68_SmokeSpawner:
         dec     a:ACTOR_TIMER,x
         beq     @Skip1
@@ -1824,6 +1875,7 @@ ActorProc_69_SmokePuff:
 
 @StateTable:  .addr   ActorProc_69_SmokePuff_State0
         .addr   ActorProc_69_SmokePuff_State1
+; Random puff look (FrameTable) and speed (FallSpeedTable); lives 192 frames.
 ActorProc_69_SmokePuff_State0:  tyx
         lda     #$10
         jsr     Random
@@ -1834,7 +1886,7 @@ ActorProc_69_SmokePuff_State0:  tyx
         lda     ActorProc_69_SmokePuff_FrameTable,y
         rep     #$20
         .a16
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         tya
         asl     a
         tay
@@ -1856,6 +1908,7 @@ ActorProc_69_SmokePuff_FallSpeedTable:
         .byte   $80, $01, $A0, $01, $C0, $01, $E0, $01
         .byte   $00, $02, $20, $02, $40, $02, $60, $02
         .byte   $80, $02, $A0, $02, $C0, $02, $E0, $02
+; Drift by VY (8.8), then free.
 ActorProc_69_SmokePuff_State1:  tyx
         lda     a:ACTOR_YFRAC,x
         clc
@@ -1896,6 +1949,7 @@ ActorProc_6A_ColorFade_State0:  tyx
         inc     a:ACTOR_STATE,x
         rts
 
+; Ramp COLDATA from $E0 to $FF (all channels 0 -> 31), one step a frame: a fade to white.
 ActorProc_6A_ColorFade_State1:  tyx
         lda     a:ACTOR_XFRAC,x
         sta     COLDATA
@@ -1908,6 +1962,9 @@ ActorProc_6A_ColorFade_State1:  tyx
         rts
 
 ; kind $6B: credits mode $41 page 1: Mode 7 camera move (table LB98F)
+; Credit cameras ($6B-$71), one per page, all freed when done (ShowCreditsPage waits for it):
+; state 0 sets the Mode 7 view, state 1 turns the screen on (page drawn), then a move, a hold of
+; 120 frames, and an exit. wRatioC is the zoom (smaller = closer; $0800 = page size (?)).
 ActorProc_6B_CreditsCam1:
         jsl     Mode7_SetMatrix
         jsl     Mode7_UpdateView
@@ -1944,6 +2001,7 @@ ActorProc_6B_CreditsCam1_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Zoom in by $80 a frame until wRatioC < $0800; hold 120.
 ActorProc_6B_CreditsCam1_State2:  tyx
         rep     #$20
         .a16
@@ -1971,6 +2029,7 @@ ActorProc_6B_CreditsCam1_State3:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Zoom on through 0 to -$0800 (the page flips through and away), then free.
 ActorProc_6B_CreditsCam1_State4:  tyx
         rep     #$20
         .a16
@@ -2048,6 +2107,7 @@ ActorProc_6C_CreditsCam2_State2:  tyx
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; States 3-10: four in/out pulses of 8 frames each.
 ActorProc_6C_CreditsCam2_ZoomIn:  tyx
         rep     #$20
         .a16
@@ -2134,6 +2194,7 @@ ActorProc_6D_CreditsCam3_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Spin in: angle +8 and zoom in each frame until wRatioC = $0800.
 ActorProc_6D_CreditsCam3_State2:  tyx
         lda     z:UIDP(wMode7Angle)
         clc
@@ -2196,6 +2257,8 @@ ActorProc_6E_CreditsCam4_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Drop the page in from below (BG1 V offset $D0 -> -$30, 8 a frame), then rock the angle
+; +-4 for 5 swings.
 ActorProc_6E_CreditsCam4_State2:  tyx
         rep     #$20
         .a16
@@ -2321,6 +2384,7 @@ ActorProc_6F_CreditsCam5_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Stretch Y scale (wPointBackupX $40 -> $100, 8 a frame), then wobble it for 8 swings.
 ActorProc_6F_CreditsCam5_State2:  tyx
         rep     #$20
         .a16
@@ -2429,6 +2493,8 @@ ActorProc_70_CreditsCam6:
         .addr   ActorProc_70_CreditsCam6_State8
         .addr   ActorCountdownFree
 ; ----------------------------------------------------------------------------
+; Start tilted far back and away; three 'rises' each ease wRatioB up with a slowing speed
+; (VY 32 -> 0) while tilting forward, 30 frames apart.
 ActorProc_70_CreditsCam6_State0:  tyx
         stz     z:UIDP(wMode7Angle)
         rep     #$20
@@ -2515,6 +2581,7 @@ ActorProc_70_CreditsCam6_State8:  tyx
 
 ; ----------------------------------------------------------------------------
 ; kind $71: credits page 7: Mode 7 camera move
+; Tilted zoom (wRatioBackupC = tilt) for states 0-2, flat zoom after.
 ActorProc_71_CreditsCam7:
         jsl     Mode7_SetMatrix
         lda     a:ACTOR_STATE,x
@@ -2565,6 +2632,7 @@ ActorProc_71_CreditsCam7_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Zoom in from $2800 to $0800 while the tilt grows by 16 a frame.
 ActorProc_71_CreditsCam7_State2:  tyx
         lda     z:UIDP(wRatioBackupC)
         clc
@@ -2598,6 +2666,7 @@ ActorProc_71_CreditsCam7_State3:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
+; Zoom on through 0 to -$0800, then free.
 ActorProc_71_CreditsCam7_State4:  tyx
         rep     #$20
         .a16

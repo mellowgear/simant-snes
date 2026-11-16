@@ -790,7 +790,7 @@ MowerDirFrame:
         .word   $0104, $0100, $0102, $0100
 
 ; data (words, indexed by wHumanDir*2): stored in $0234, which the human actor proc ORs with $9C into
-; ACTOR_BANK (sprite attribute); dir 1 adds $20
+; ACTOR_ATTR (sprite attribute); dir 1 adds $20
 HumanDirAttr:
         .word   $0018, $0038, $0018, $0018, $0018, $0018
 

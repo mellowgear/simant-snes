@@ -1,5 +1,8 @@
 ; Screen setup of the close-up, nest and map views (modes $1B, $1D, $1F, $21).
-; mode $1D: close-up view setup (CloseUp* tables of bank $01, indexed by wMapNumber)
+; mode $1D: surface close-up setup. BG mode 1 with 16x16 tiles on BG1-2 ($39). Per
+; wMapNumber: three LZSS terrain tile chunks to $7E:2000/4000/6000 -> VRAM, object palettes,
+; the map's ambient actors (MapActorSpawnTable), then spider, yellow ant, rain/puff/fly-away
+; queues and ant lions. Ticker at row $19 col 8. Music $16. Next: mode $1E.
 GM_CloseUp_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -29,6 +32,7 @@ CloseUpGfx_Loop:  lda     #$00
         asl     a
         clc
         adc     a:ABS16(wMapNumber)
+; (label never referenced) A = wMapNumber*3
 LoadCloseUpGfx:
         clc
         adc     z:UIDP(wLoopCounter)
@@ -175,9 +179,9 @@ LoadCloseUpGfx:
         jsr     NmiDispatchVramJob
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         jsr     SpawnViewIconsColumn
         lda     #ACTOR_KIND_SURFACE_MINI_MAP
         jsl     SpawnActor
@@ -212,7 +216,7 @@ LoadCloseUpGfx:
         jsr     EnableNmi
         jsr     DrawViewMenuBar
         lda     a:ABS16(wYellowKind)
-        cmp     #$60
+        cmp     #$60                    ; no branch: dead compare, music is always $16
         lda     #$16
         jsl     f:PlayMusic
         jsr     FadeInMosaic
@@ -289,7 +293,7 @@ SpawnMapActors3:  lda     #ACTOR_KIND_FIREFLY
         rep     #$20
         .a16
         lda     #$0100
-        sta     a:ACTOR_FRAMES,x
+        sta     a:ACTOR_TILE,x
         sep     #$20
         .a8
         rts
@@ -366,7 +370,7 @@ SpawnMapActors8:  lda     #ACTOR_KIND_MOWER_CLOSE_UP
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $1F: nest view setup, first nest (black? unverified)
+; mode $1F: black nest view setup (black mini-map, black nest tiles, music $04). Next: $20.
 GM_NestViewA_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -374,9 +378,9 @@ GM_NestViewA_Init:  jsr     DisableNmi
         jsr     SetScrollFromBlackNestTiles
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         jsr     SpawnViewIconsColumn
         lda     #ACTOR_KIND_BLACK_NEST_MINI_MAP
         jsl     SpawnActor
@@ -398,7 +402,7 @@ GM_NestViewA_Init:  jsr     DisableNmi
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $21: nest view setup, second nest (red? unverified)
+; mode $21: red nest view setup (red mini-map, red nest tiles, music $06). Next: $22.
 GM_NestViewB_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -406,9 +410,9 @@ GM_NestViewB_Init:  jsr     DisableNmi
         jsr     SetScrollFromRedNestTiles
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         jsr     SpawnViewIconsColumn
         lda     #ACTOR_KIND_RED_NEST_MINI_MAP
         jsl     SpawnActor
@@ -512,7 +516,9 @@ DrawViewMenuBar:  lda     #$2C
         rts
 
 ; ----------------------------------------------------------------------------
-; mode $1B: main play screen setup (font, menu icons, view icons)
+; mode $1B: overview map setup (surface or a nest, per wOverviewKind). Draws all 8 overview
+; strips into the bitmap with NMI off (their queued jobs are dropped), spawns the icon row
+; and frame actors, then the title/kind/population popups and music. Next: $1C.
 GM_MapView_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -622,9 +628,9 @@ GM_MapView_Init:  jsr     DisableNmi
 SpawnMapViewActors:  jsl     ResetActorSlots
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         jsr     SpawnViewIconsRow
         lda     a:ABS16(wOverviewKind)
         bne     @nestOverview

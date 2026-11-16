@@ -1,6 +1,7 @@
 ; Fades, frame waits, joypad reading, DMA helpers and the LZ decompressor (Decompress).
 
 ; ----------------------------------------------------------------------------
+; Brightness 0 -> 15 (INIDISP), 2 frames a step (32 frames). Uses wLoopCounter.
 FadeIn: stz     z:UIDP(wLoopCounter)
 @Loop:  lda     z:UIDP(wLoopCounter)
         sta     INIDISP
@@ -13,9 +14,10 @@ FadeIn: stz     z:UIDP(wLoopCounter)
         rts
 
 ; ----------------------------------------------------------------------------
-; send APU cmd $C4 then fall into FadeOut (INIDISP $0F->0)
+; APU command $C4 (stop music), then FadeOut.
 StopMusicAndFadeOut:  lda     #$C4
         sta     APUIO0
+; Brightness 15 -> 0, 2 frames a step; ends with INIDISP 0 (not forced blank).
 FadeOut:lda     #$0F
         sta     z:UIDP(wLoopCounter)
 @Loop:  lda     z:UIDP(wLoopCounter)
@@ -27,7 +29,7 @@ FadeOut:lda     #$0F
         rts
 
 ; ----------------------------------------------------------------------------
-; fade brightness in while mosaic size shrinks from max to 0
+; Brightness 0 -> 15 while the mosaic block size on all four BGs shrinks 15 -> 0.
 FadeInMosaic:  lda     #$0F
         sta     z:UIDP(wLoopCounter)
 @Loop:  lda     #$0F
@@ -42,10 +44,10 @@ FadeInMosaic:  lda     #$0F
         rts
 
 ; ----------------------------------------------------------------------------
-; send APU cmd $C4 then fall into FadeOutMosaic
+; APU command $C4 (stop music), then FadeOutMosaic.
 StopMusicAndFadeOutMosaic:  lda     #$C4
         sta     APUIO0
-; fade brightness out while mosaic size grows to max
+; Brightness 15 -> 0 while the mosaic size grows 0 -> 15.
 FadeOutMosaic:  stz     z:UIDP(wLoopCounter)
 @Loop:  lda     #$0F
         sec
@@ -61,7 +63,7 @@ FadeOutMosaic:  stz     z:UIDP(wLoopCounter)
         rts
 
 ; ----------------------------------------------------------------------------
-; MOSAIC = ($6C<<4)|$0F (all BGs, size from fade step)
+; MOSAIC = wLoopCounter<<4 | $0F (size from the fade step, BG1-4 on).
 SetMosaicFromFadeStep:  lda     z:UIDP(wLoopCounter)
         asl     a
         asl     a
@@ -72,7 +74,8 @@ SetMosaicFromFadeStep:  lda     z:UIDP(wLoopCounter)
         rts
 
 ; ----------------------------------------------------------------------------
-; write incrementing word A to VRAM at X until A hits a $400 boundary
+; In: A (16-bit) = first tilemap word, X = VRAM word address. Writes A, A+1, ... until A reaches a
+; $400 boundary (a 32x32 map whose tiles count up). Needs VMAIN = increment after high byte.
 FillTilemapIncrementing:  rep     #$20
         .a16
         stx     VMADDL
@@ -85,11 +88,11 @@ FillTilemapIncrementing:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; zero-extend A then fill $400 VRAM words at X with it
+; In: A (8-bit) = tile, X = VRAM address. Zero-extends A, then FillTilemapWord.
 FillTilemapByte:  xba
         lda     #$00
         xba
-; fill $400 VRAM words at address X with 16-bit A
+; In: A (16-bit) = tilemap word, X = VRAM word address. Fills $400 words (one 32x32 map).
 FillTilemapWord:  ldy     #$0400
         stx     VMADDL
         rep     #$20
@@ -102,7 +105,7 @@ FillTilemapWord:  ldy     #$0400
         rts
 
 ; ----------------------------------------------------------------------------
-; zero the $1000-byte wCloseUpBgMap buffer
+; Zero the $1000-byte wCloseUpBgMap buffer (64x32 words).
 ClearCloseUpBgMap:  rep     #$20
         .a16
         ldx     #$0000
@@ -117,7 +120,7 @@ ClearCloseUpBgMap:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; zero BG1-3 H/V scroll shadows and $05/$07
+; Zero the BG1-3 H/V scroll shadows and wSpriteScrollX/Y.
 ResetScrollShadows:  ldy     #$0000
         sty     z:UIDP(wBG1HOfsShadow)
         sty     z:UIDP(wBG1VOfsShadow)
@@ -130,7 +133,7 @@ ResetScrollShadows:  ldy     #$0000
         rts
 
 ; ----------------------------------------------------------------------------
-; $05/$07 = surface tile scroll ($0C,$0D) * 16
+; wSpriteScrollX/Y = surface scroll (cells) * 16: the close-up uses 16x16 tiles, one per cell.
 SetScrollFromSurfaceTiles:  lda     #$00
         xba
         lda     z:UIDP(wSurfaceScrollX)
@@ -158,7 +161,7 @@ SetScrollFromSurfaceTiles:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; $05/$07 = black nest tile scroll ($0E,$0F) * 16
+; wSpriteScrollX/Y = black nest scroll (cells) * 16.
 SetScrollFromBlackNestTiles:  lda     #$00
         xba
         lda     z:UIDP(wBlackNestScrollX)
@@ -186,7 +189,7 @@ SetScrollFromBlackNestTiles:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; $05/$07 = red nest tile scroll ($10,$11) * 16
+; wSpriteScrollX/Y = red nest scroll (cells) * 16.
 SetScrollFromRedNestTiles:  lda     #$00
         xba
         lda     z:UIDP(wRedNestScrollX)
@@ -214,7 +217,8 @@ SetScrollFromRedNestTiles:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; clamp $0C to 0..$70 and $0D to 0..$34
+; Clamp wSurfaceScrollX to 0..$70 and wSurfaceScrollY to 0..$34 (128x64 map, 16x12 window).
+; Negative (bit 7) counts as below 0.
 ClampSurfaceTileScroll:  lda     z:UIDP(wSurfaceScrollX)
         bpl     @xNotNegative
         stz     z:UIDP(wSurfaceScrollX)
@@ -239,7 +243,7 @@ ClampSurfaceTileScroll:  lda     z:UIDP(wSurfaceScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; clamp $0E to 0..$30 and $0F to 0..$34
+; Clamp wBlackNestScrollX to 0..$30 and Y to 0..$34 (64x64 nest).
 ClampBlackNestTileScroll:  lda     z:UIDP(wBlackNestScrollX)
         bpl     @xNotNegative
         stz     z:UIDP(wBlackNestScrollX)
@@ -264,7 +268,7 @@ ClampBlackNestTileScroll:  lda     z:UIDP(wBlackNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
-; clamp $10 to 0..$30 and $11 to 0..$34
+; Clamp wRedNestScrollX to 0..$30 and Y to 0..$34 (64x64 nest).
 ClampRedNestTileScroll:  lda     z:UIDP(wRedNestScrollX)
         bpl     @xNotNegative
         stz     z:UIDP(wRedNestScrollX)
@@ -289,6 +293,8 @@ ClampRedNestTileScroll:  lda     z:UIDP(wRedNestScrollX)
         rts
 
 ; ----------------------------------------------------------------------------
+; Wait for the NMI (wFrameCounter changes), then read the pads, the mouse and the dpad-as-mouse
+; keys. Preserves X and Y.
 WaitFrame:
         lda     z:UIDP(wFrameCounter)
 @Loop:  cmp     z:UIDP(wFrameCounter)
@@ -303,6 +309,8 @@ WaitFrame:
         rts
 
 ; ----------------------------------------------------------------------------
+; Wait until A or B is newly pressed on either pad (bit 7 of wJoyPressed / +1), or any mouse
+; button when a mouse is connected.
 WaitAOrB:  jsr     WaitFrame
         lda     a:ABS16(wMouseConnected)
         bne     @mouse
@@ -316,25 +324,29 @@ WaitAOrB:  jsr     WaitFrame
 @done:  rts
 
 ; ----------------------------------------------------------------------------
+; Wait until the NMI has finished the queued VRAM job (wNmiVramJob = 0).
 WaitNmiVramJobDone:  jsr     WaitFrame
         lda     z:UIDP(wNmiVramJob)
         bne     WaitNmiVramJobDone
         rts
 
 ; ----------------------------------------------------------------------------
-; wait frames until word $30 == $0600
-WaitUntilCounter600:  jsr     WaitFrame
+; Wait until the actor list is empty (wActorsEnd back at its base $0600). Used by the credits.
+WaitActorsGone:  jsr     WaitFrame
         ldy     z:UIDP(wActorsEnd)
         cpy     #$0600
-        bne     WaitUntilCounter600
+        bne     WaitActorsGone
         rts
 
 ; ----------------------------------------------------------------------------
+; Wait until no pad button (B/Y/A/X... bit 7 of either JOY1 byte (?)) or mouse button is held,
+; then clear wMenuSelection and +1 to $FF.
 WaitButtonsReleased:  jsr     WaitFrame
         lda     a:ABS16(wMouseConnected)
         bne     @mouseHeld
         lda     JOY1L
         ora     JOY1H
+        ; only bit 7 of JOY1L|JOY1H is tested (B or A)
         bmi     WaitButtonsReleased
         bra     @resetSelection
 @mouseHeld:  lda     a:ABS16(wMouseButtonsHeld)
@@ -345,6 +357,8 @@ WaitButtonsReleased:  jsr     WaitFrame
         rts
 
 ; ----------------------------------------------------------------------------
+; Pad only: turn the dpad into mouse deltas, wMouseDeltaX/Y = sign bit | wDpadCursorSpeed
+; (DpadScrollXTable/YTable give the direction), so the cursor code handles both alike.
 ReadJoypadMenuKeys:
         lda     a:ABS16(wMouseConnected)
         beq     @noMouse
@@ -369,6 +383,9 @@ ReadJoypadMenuKeys:
         rts
 
 ; ----------------------------------------------------------------------------
+; Wait up to 10 s (wClockSeconds) or until A/B (pad) or a mouse button is pressed.
+; Output: carry set if a button ended it. Clears wMenuSelection(+1) to $FF; it is used as the
+; deadline meanwhile. Resets wClockFrames.
 WaitTenSecondsOrButton:  stz     z:UIDP(wClockFrames)
         lda     z:UIDP(wClockSeconds)
         clc
@@ -405,6 +422,7 @@ WaitTenSecondsOrButton:  stz     z:UIDP(wClockFrames)
         rts
 
 ; ----------------------------------------------------------------------------
+; In: A = frame count. WaitFrame A times.
 WaitFrames:
         pha
         jsr     WaitFrame
@@ -414,6 +432,7 @@ WaitFrames:
         rts
 
 ; ----------------------------------------------------------------------------
+; NMI: copy the BG1-3 H/V scroll shadows to the PPU (each register written low then high).
 NmiWriteScroll:
         lda     z:UIDP(wBG1HOfsShadow)
         sta     BG1HOFS
@@ -442,6 +461,8 @@ NmiWriteScroll:
         rts
 
 ; ----------------------------------------------------------------------------
+; wJoyPressed = newly pressed buttons (held now, not last frame) for pads 1 and 2;
+; wJoyHeldPrev = held now. Needs auto-joypad read on.
 ReadJoypads:
         rep     #$20
         .a16
@@ -461,6 +482,8 @@ ReadJoypads:
         rts
 
 ; ----------------------------------------------------------------------------
+; Put all 128 OAM entries at Y=$E0 (off screen) and set every high-table pair to $55 (X bit 8 set,
+; small size). wOamCursor=$10 and wOamShadowCursor=$110 (the first 4 sprites stay reserved (?)).
 HideAllSprites:  rep     #$20
         .a16
         ldx     #$0000
@@ -487,6 +510,7 @@ HideAllSprites:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
+        ; Unreferenced: tail of a single-colour queue push (CGADD in A, RGB in wScratch6F/70/71 -> BGR555).
         ldx     z:UIDP(wPaletteQueueLen)
         sta     a:ABS16(wPaletteQueue),x
         inx
@@ -512,7 +536,8 @@ HideAllSprites:  rep     #$20
         inx
         stx     z:UIDP(wPaletteQueueLen)
         rtl
-; Queue 16 colours (A:X = source) for CGRAM palette row Y; FlushPaletteQueue writes them in NMI.
+; In: A:X = 24-bit source of 16 colours, Y = palette row 0-15. Queue (CGADD, lo, hi) triples in
+; wPaletteQueue for FlushPaletteQueue. Changes wPaletteRowSrc, wPaletteQueueLen, wScratch6F/70.
 QueuePaletteRow:
         stx     z:UIDP(wPaletteRowSrc)
         sta     z:UIDP(wPaletteRowSrc+2)
@@ -545,7 +570,7 @@ QueuePaletteRow:
         bpl     @Loop
         stx     z:UIDP(wPaletteQueueLen)
         rtl
-; NMI: write queued (CGADD,lo,hi) triples from $0F20 to CGRAM, reset $2E
+; NMI: write the queued (CGADD, lo, hi) triples in wPaletteQueue to CGRAM; empty the queue.
 FlushPaletteQueue:  ldx     #$0000
 @Loop:  cpx     z:UIDP(wPaletteQueueLen)
         bne     @writeEntry
@@ -564,36 +589,42 @@ FlushPaletteQueue:  ldx     #$0000
         inx
         sta     CGDATA
         bra     @Loop
-; VMAIN = $80 (increment after high byte write)
+; VMAIN = $80 (increment by 1 after the high byte).
 SetVramIncAfterHigh:  lda     #$80
         sta     VMAIN
         rts
 
 ; ----------------------------------------------------------------------------
+        ; Unreferenced: VMAIN = $81 (increment by 32)
         lda     #$81
         sta     VMAIN
         rts
 
 ; ----------------------------------------------------------------------------
-WaitHBlankFlag:
+; Busy-wait while HVBJOY bit 7 is clear, i.e. until vblank starts.
+WaitVBlankFlag:
         lda     HVBJOY
-        bpl     WaitHBlankFlag
+        bpl     WaitVBlankFlag
         rts
 
 ; ----------------------------------------------------------------------------
+; At the start of vblank, NMITIMEN = wNmitimenShadow (NMI and joypad auto-read back on).
 EnableNmi:
-        jsr     WaitHBlankFlag
+        jsr     WaitVBlankFlag
         lda     z:UIDP(wNmitimenShadow)
         sta     NMITIMEN
         rts
 
 ; ----------------------------------------------------------------------------
+; Wait a frame, then NMITIMEN = 0 (no NMI, no auto-read). Use around large VRAM uploads.
 DisableNmi:
         jsr     WaitFrame
         stz     NMITIMEN
         rts
 
 ; ----------------------------------------------------------------------------
+; Mode 7 rotation and scale. In: wPointX/Y = centre (M7X/M7Y), wMode7Angle = angle (256 steps),
+; wPointBackupX/Y = X/Y scale. Sets M7A = cos*sx, M7B = sin*sx, M7C = -sin*sy, M7D = cos*sy.
 Mode7_SetMatrix:  lda     z:UIDP(wPointX)
         sta     M7X
         lda     z:UIDP(wPointX+1)
@@ -633,6 +664,7 @@ Mode7_SetMatrix:  lda     z:UIDP(wPointX)
         xba
         sta     M7D
         rtl
+; Mode 7 scale only: M7X/M7Y = wPointX/Y, M7A = wPointBackupX, M7D = wPointBackupY, M7B=M7C=0.
 Mode7_SetScaleMatrix:
         lda     z:UIDP(wPointX)
         sta     M7X
@@ -655,11 +687,15 @@ Mode7_SetScaleMatrix:
         lda     z:UIDP(wPointBackupY+1)
         sta     M7D
         rtl
+; In: A = angle (256 steps), Y = scale. Output: A (16-bit) = cos(angle)*scale >> 16 (8.8 style).
 Mode7_ScaledCos:  clc
         adc     #$40
+; In: A = angle, Y = scale. Output: A (16-bit) = sin(angle)*scale >> 16, from QuarterSineTable.
+; Changes wMulDiv*.
 Mode7_ScaledSin:  phx
         sty     z:UIDP(wMulDivB)
         stz     z:UIDP(wMulDivRemainder+1)
+        ; angle*2: carry = second half (negative); bit 7 = odd quadrant, so mirror the index
         asl     a
         bcc     @positive
         dec     z:UIDP(wMulDivRemainder+1)
@@ -691,6 +727,7 @@ Mode7_ScaledSin:  phx
 @resultPositive:  .a8
         plx
         rtl
+        ; Unreferenced: 8x8 multiply (A * B), result in A (16-bit)
         sta     z:UIDP(wMulDivA+1)
         xba
         sta     z:UIDP(wMulDivA+2)
@@ -714,7 +751,8 @@ Mode7_ScaledSin:  phx
         rts
 
 ; ----------------------------------------------------------------------------
-; convert 8-bit A to BCD; result in A16 ($C6/$C7)
+; In: A = byte. Output: A (16-bit) = its value in BCD; also in wMulDivResult. Clobbers wMulDivA,
+; wMulDivRemainder. Adds the binary place values in decimal mode.
 ByteToBcd:  sta     z:UIDP(wMulDivA)
         stz     z:UIDP(wMulDivResult)
         stz     z:UIDP(wMulDivResult+1)
@@ -744,7 +782,7 @@ ByteToBcd:  sta     z:UIDP(wMulDivA)
         rts
 
 ; ----------------------------------------------------------------------------
-; convert 16-bit $BE to BCD in $C6..$C9
+; In: wMulDivA = word. Output: wMulDivResult..+3 = BCD (up to 5 digits).
 WordToBcd:  rep     #$20
         .a16
         lda     #$0000
@@ -775,6 +813,7 @@ WordToBcd:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
+; DMA 0: X bytes from $7E:2000 (wGfxBuffer1, where Decompress writes) to VRAM word address Y.
 DmaToVram:
         stx     DASL0
         sty     VMADDL
@@ -791,9 +830,11 @@ DmaToVram:
         rts
 
 ; ----------------------------------------------------------------------------
+; Upload a full 512-byte palette: CGADD=0, then DmaPalette with X=$200.
 DmaPalette512:
         stz     CGADD
         ldx     #$0200
+; In: A = source bank, Y = source address, X = byte count. DMA 0 to CGDATA at the current CGADD.
 DmaPalette:
         sta     A1B0
         sty     A1TL0
@@ -807,6 +848,8 @@ DmaPalette:
         rts
 
 ; ----------------------------------------------------------------------------
+; Zero $7E:2000-$9FFF, then write a 16x16 tile-index grid (0-255, 32 words a row) at its start:
+; a blank text canvas plus the tilemap that shows it. Used by the credits text pages.
 ClearBuffer7E2000:
         phb
         lda     #$7E
@@ -844,7 +887,8 @@ ClearBuffer7E2000:
         rts
 
 ; ----------------------------------------------------------------------------
-; interleave 7E:2000 data into Mode7 tile/map words and build tile index map
+; Turn 16 KB of Mode 7 pixel data at $7E:2000 into interleaved VRAM words (pixel in the high byte),
+; and fill the low bytes with a 128x128 tilemap that repeats a 16x16-tile picture 8x8 times.
 ExpandMode7Buffer:  phb
         lda     #$7E
         pha
@@ -894,10 +938,13 @@ ExpandMode7Buffer:  phb
         rts
 
 ; ----------------------------------------------------------------------------
+; Mode 7 camera: Mode7_SetScrollX, Mode7_SetScrollY and Mode7_SetZoom.
 Mode7_UpdateView:  jsl     f:Mode7_SetScrollX
         jsl     f:Mode7_SetScrollY
         jsl     f:Mode7_SetZoom
         rtl
+; BG1HOFS shadow = wRatioA*8 / (wRatioC.hi + 8) - $40: a perspective X from camera X and depth.
+; Uses wRatioBackupC as the sign flag.
 Mode7_SetScrollX:  rep     #$20
         .a16
         stz     z:UIDP(wRatioBackupC)
@@ -943,6 +990,7 @@ Mode7_SetScrollX:  rep     #$20
         sep     #$20
         .a8
         rtl
+; BG1VOFS shadow = wRatioB*8 / (wRatioC.hi + 8) - $30.
 Mode7_SetScrollY:  rep     #$20
         .a16
         stz     z:UIDP(wRatioBackupC)
@@ -988,6 +1036,7 @@ Mode7_SetScrollY:  rep     #$20
         sep     #$20
         .a8
         rtl
+; wPointBackupX/Y (Mode 7 scale) = (wRatioC + $800) / 16.
 Mode7_SetZoom:  rep     #$20
         .a16
         lda     z:UIDP(wRatioC)
@@ -1002,6 +1051,8 @@ Mode7_SetZoom:  rep     #$20
         sep     #$20
         .a8
         rtl
+; X scale = (wRatioC + $800) / 16; Y scale = (wRatioC + $800) / |sin(wRatioBackupC)*16|, $FFFF when the
+; sine is 0. A negative sine sets M7SEL bit 1 (flip vertically). Used by the credits actors.
 Mode7_SetZoomTilted:
         rep     #$20
         .a16
@@ -1048,6 +1099,7 @@ Mode7_SetZoomTilted:
 @zeroDivisor:  ldy     #$FFFF
         sty     z:UIDP(wPointBackupY)
 @done:  rtl
+; wPointBackupY = $10000 / wPointBackupX (Y scale = inverse of X scale).
 Mode7_SetScaleY:
         rep     #$20
         .a16
@@ -1067,7 +1119,8 @@ Mode7_SetScaleY:
         sep     #$20
         .a8
         rtl
-; $C6 = $BE / $C2 (16-bit), remainder in $CE
+; wMulDivResult = wMulDivA / wMulDivB (16-bit), remainder in wMulDivRemainder. Divide by 0 gives 0.
+; wMulDivA is shifted away.
 Div16:  rep     #$20
         .a16
         stz     z:UIDP(wMulDivResult)
@@ -1090,7 +1143,7 @@ Div16:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; $C6:$C8 = $BE * $C2 (32-bit product)
+; wMulDivResult (32-bit) = wMulDivA * wMulDivB. wMulDivA is shifted away.
 Mul16x16To32:  rep     #$20
         .a16
         stz     z:UIDP(wMulDivResult)
@@ -1114,7 +1167,7 @@ Mul16x16To32:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; $C6..$CD = $BE:$C0 * $C2:$C4 (64-bit product)
+; wMulDivResult (64-bit) = wMulDivA (32) * wMulDivB (32).
 Mul32x32:  rep     #$20
         .a16
         stz     z:UIDP(wMulDivResult)
@@ -1149,7 +1202,7 @@ Mul32x32:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; $C6:$C8 = $BE:$C0 / $C2:$C4, remainder in $CE:$D0
+; wMulDivResult = wMulDivA / wMulDivB (32-bit), remainder in wMulDivRemainder. Divide by 0 gives 0.
 Div32:  rep     #$20
         .a16
         stz     z:UIDP(wMulDivResult)
@@ -1186,6 +1239,7 @@ Div32:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
+; In: A:Y = compressed data. LZSS-decompress it to $7E:2000 (Far_LzssDecompressUnchecked).
 Decompress:
         sta     a:ABS16(wDecompSource+2)
         sty     a:ABS16(wDecompSource)
@@ -1197,7 +1251,7 @@ Decompress:
         rts
 
 ; ----------------------------------------------------------------------------
-; set cursor bounds $16-$19 = $00,$F0,$00,$D0
+; Cursor box x 0..$F0, y 0..$D0 (whole screen).
 SetCursorLimitsFullScreen:  lda     #$00
         sta     z:UIDP(wCursorMinX)
         lda     #$F0
@@ -1209,7 +1263,7 @@ SetCursorLimitsFullScreen:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; set cursor bounds $16-$19 = $00,$F0,$00,$B0
+; Cursor box x 0..$F0, y 0..$B0 (above the status bar).
 SetCursorLimitsPlayView:  lda     #$00
         sta     z:UIDP(wCursorMinX)
         lda     #$F0
@@ -1221,7 +1275,9 @@ SetCursorLimitsPlayView:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; set tool target tile X/Y ($0270/$0272) with edge clamp; A = kind ($0274)
+; In: A = layer (1 surface, 2 black nest, 3 red nest), X/Y = cell. Post a tool action for the sim:
+; wToolKind=A, wToolPending=1, wToolTarget7C=$FFFE, wToolTargetX/Y = cell. In a nest's top two rows
+; X is kept off the side walls (1..$3E).
 SetDigTarget:  xba
         lda     #$00
         xba
@@ -1253,7 +1309,8 @@ SetDigTarget:  xba
         rts
 
 ; ----------------------------------------------------------------------------
-; search surface objects for X=$0262,Y=$0264,flags=$025E; index (or -1) to $025C
+; Find the surface creature at (wFindObjectX, wFindObjectY) whose flags byte = wFindObjectId,
+; searching from the last one. Output: wFoundObjectIndex = index, or $FFFF if none.
 FindSurfaceObjectAt:  rep     #$20
         .a16
         lda     wSurfaceCount
@@ -1281,7 +1338,7 @@ FindSurfaceObjectAt:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; search black nest objects for X=$0262,Y=$0264,flags=$025E; index to $025C
+; As FindSurfaceObjectAt, in the black nest arrays.
 FindBlackNestObjectAt:  rep     #$20
         .a16
         lda     wBlackNestCount
@@ -1309,7 +1366,7 @@ FindBlackNestObjectAt:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; search red nest objects for X=$0262,Y=$0264,flags=$025E; index to $025C
+; As FindSurfaceObjectAt, in the red nest arrays.
 FindRedNestObjectAt:  rep     #$20
         .a16
         lda     wRedNestCount

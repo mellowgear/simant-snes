@@ -1,6 +1,6 @@
 ; Actor/sprite helpers: movement, velocity, OAM sprite output, cursor hit test, Random, multiply, zero-RLE decompress.
 ; ----------------------------------------------------------------------------
-; free the actor (Y) when ACTOR_TIMER reaches 0
+; State handler: in Y = actor record. Count ACTOR_TIMER down and free the actor when it hits 0.
 ActorCountdownFree:  tyx
         dec     a:ACTOR_TIMER,x
         beq     @Skip
@@ -11,7 +11,7 @@ ActorCountdownFree:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $72: "THE END" lettering (seen, p1)
+; kind $72: "THE END" lettering (seen, p1). Two sprites: the actor's own and tile $08 64 px right.
 ActorProc_72_TheEndLetters:
         jsr     DrawActor
         rep     #$20
@@ -28,7 +28,8 @@ ActorProc_72_TheEndLetters:
         rts
 
 ; ----------------------------------------------------------------------------
-; tile from [$82] / attr from [$85] at frame*8+dir, with height shadow
+; Draw the actor from per-direction frame tables: tile = [wActorVector][frame*8+dir] (name table 1),
+; attr = [wActorPtr85][same] | ACTOR_ATTR; plus the ACTOR_HEIGHT shadow sprite. Caller sets both pointers.
 DrawActorDirFrame:  lda     #$00
         xba
         lda     a:ACTOR_FRAME,x
@@ -43,7 +44,7 @@ DrawActorDirFrame:  lda     #$00
         lda     #$01
         sta     z:UIDP(wSpriteTileHigh)
         lda     [wActorPtr85-$7E0100],y
-        ora     a:ACTOR_BANK,x
+        ora     a:ACTOR_ATTR,x
         sta     z:UIDP(wSpriteAttr)
         jsr     SetSpritePosFromActor
         lda     a:ACTOR_HEIGHT,x
@@ -53,7 +54,7 @@ DrawActorDirFrame:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; ACTOR_VX/VY from heading ACTOR_DIR through the bank-0 sin/cos tables
+; ACTOR_VX/VY = speed Y * sin/cos of heading ACTOR_DIR: angle = (dir - 2) * 32 (Mode7_ScaledSin/Cos).
 SetActorVelocity:  lda     a:ACTOR_DIR,x
         sec
         sbc     #$02
@@ -81,7 +82,8 @@ SetActorVelocity:  lda     a:ACTOR_DIR,x
         rts
 
 ; ----------------------------------------------------------------------------
-; add velocity to position (only on the UI task)
+; Add ACTOR_VX/VY to the position (8.8; x wraps at $800, y at $400). Only while wCurrentTask = 4, so
+; nothing moves on frames run by another task (?).
 MoveActor:  lda     a:ABS16(wCurrentTask)
         cmp     #$04
         bne     @Return
@@ -90,6 +92,7 @@ MoveActor:  lda     a:ABS16(wCurrentTask)
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
+; Sign-extend the 8.8 velocity and add it with the fraction byte; same for MoveActorY.
 MoveActorX:  lda     a:ACTOR_VX,x
         clc
         adc     a:ACTOR_XFRAC,x
@@ -134,7 +137,7 @@ MoveActorY:  lda     a:ACTOR_VY,x
         rts
 
 ; ----------------------------------------------------------------------------
-; x = 0..$7F0, y = 0..$3F0 in 16 px steps
+; Random position on the 16 px grid: x = 0..$7F0, y = 0..$3F0.
 RandomizeActorPos:  lda     #$80
         jsr     Random
         rep     #$20
@@ -160,8 +163,10 @@ RandomizeActorPos:  lda     #$80
         rts
 
 ; ----------------------------------------------------------------------------
+; Draw a 6-sprite figure: one sprite in ACTOR_ATTR's size at (-12,-12), then small ones walking tiles
+; +2, +$10, +$10, -1, -1 around it. ACTOR_ATTR bit 5 (h-flip) mirrors the x walk. Used by kind $2F.
 DrawActorShadowed:  jsr     SetSpriteTileFromActor
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         and     #$20
         beq     @Skip
         jmp     @Skip2
@@ -321,6 +326,8 @@ DrawActorShadowed:  jsr     SetSpriteTileFromActor
         rts
 
 ; ----------------------------------------------------------------------------
+; Draw a 3x3 block of 32 px sprites (tiles +4 per column, +$40 per row) centred on the actor
+; (-48,-48 to the top left). No flipping.
 DrawActorLarge:  jsr     SetSpriteTileFromActor
         lda     #$FF
         xba
@@ -435,9 +442,11 @@ DrawActorLarge:  jsr     SetSpriteTileFromActor
         rts
 
 ; ----------------------------------------------------------------------------
+; Draw a 2x2 block of 32 px sprites (tiles +4 / +$40) centred on the actor. ACTOR_ATTR bit 5 (h-flip)
+; and bit 6 (v-flip) pick one of four layouts so the block mirrors as a whole.
 DrawActorByBankMode:  lda     #$00
         xba
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         txy
         lsr     a
         lsr     a
@@ -446,12 +455,12 @@ DrawActorByBankMode:  lda     #$00
         and     #$06
         tax
         jmp     (@StateTable,x)
-@StateTable:  .addr   RandomizeActorPos_State0
-        .addr   RandomizeActorPos_State1
-        .addr   RandomizeActorPos_State2
-        .addr   RandomizeActorPos_State3
+@StateTable:  .addr   DrawActorByBankMode_0
+        .addr   DrawActorByBankMode_1
+        .addr   DrawActorByBankMode_2
+        .addr   DrawActorByBankMode_3
 ; ----------------------------------------------------------------------------
-RandomizeActorPos_State0:  tyx
+DrawActorByBankMode_0:  tyx
         lda     #$FF
         xba
         lda     #$E0
@@ -513,7 +522,7 @@ RandomizeActorPos_State0:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-RandomizeActorPos_State2:  tyx
+DrawActorByBankMode_2:  tyx
         lda     #$FF
         xba
         lda     #$E0
@@ -575,7 +584,7 @@ RandomizeActorPos_State2:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-RandomizeActorPos_State1:  tyx
+DrawActorByBankMode_1:  tyx
         lda     #$00
         xba
         lda     #$00
@@ -637,7 +646,7 @@ RandomizeActorPos_State1:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-RandomizeActorPos_State3:  tyx
+DrawActorByBankMode_3:  tyx
         lda     #$00
         xba
         lda     #$00
@@ -699,7 +708,7 @@ RandomizeActorPos_State3:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; sprite pos ($37,$39) = actor pos + (A, Y); a16 offsets
+; wSpriteX/Y = actor position + (A, Y) (16-bit offsets; the caller puts A's high byte in B first).
 SetSpriteAtActorOffset:  rep     #$20
         .a16
         clc
@@ -714,15 +723,15 @@ SetSpriteAtActorOffset:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; sprite pos/tile/attr from the actor record, then DrawActorSprite
+; Draw the actor as one sprite: tile ACTOR_TILE + ACTOR_FRAME, attr ACTOR_ATTR, centred on ACTOR_X/Y.
 DrawActor:  jsr     SetSpritePosFromActor
         jsr     SetSpriteTileFromActor
         jsr     DrawActorSprite
         rts
 
 ; ----------------------------------------------------------------------------
-; $37/$39 = actor x/y minus the half size $3E (mirrored when ACTOR_BANK bit 7)
-SetSpritePosFromActor:  lda     a:ACTOR_BANK,x
+; wSpriteX/Y = actor position minus half the sprite size (wSpriteHalfSizeLarge when ACTOR_ATTR bit 7).
+SetSpritePosFromActor:  lda     a:ACTOR_ATTR,x
         rep     #$20
         .a16
         bmi     @Skip
@@ -748,23 +757,24 @@ SetSpritePosFromActor:  lda     a:ACTOR_BANK,x
         rts
 
 ; ----------------------------------------------------------------------------
-; $3B/$3C = ACTOR_FRAMES + ACTOR_FRAME, $3D = ACTOR_BANK
+; wSpriteTile (word, bit 8 into wSpriteTileHigh) = ACTOR_TILE + ACTOR_FRAME; wSpriteAttr = ACTOR_ATTR.
 SetSpriteTileFromActor:  lda     #$00
         xba
         lda     a:ACTOR_FRAME,x
         rep     #$20
         .a16
         clc
-        adc     a:ACTOR_FRAMES,x
+        adc     a:ACTOR_TILE,x
         sta     z:UIDP(wSpriteTile)
         sep     #$20
         .a8
-        lda     a:ACTOR_BANK,x
+        lda     a:ACTOR_ATTR,x
         sta     z:UIDP(wSpriteAttr)
         rts
 
 ; ----------------------------------------------------------------------------
-; put sprite at OAM cursor $32; if $44 != 0 also a shadow sprite (palette 1) at +$44,+$44 through cursor $34
+; Emit the sprite in wSprite* at wOamCursor. If wSpriteShadowOffset != 0 also emit a palette-2 copy that
+; far down-right at wOamShadowCursor. Advances the cursors; preserves X and wSpriteX/Y/Attr.
 DrawActorSprite:  phx
         ldy     z:UIDP(wOamCursor)
         jsr     PutOamSprite
@@ -809,7 +819,10 @@ DrawActorSprite:  phx
         rts
 
 ; ----------------------------------------------------------------------------
-; write one OAM entry at Y ($37 x, $39 y world coords minus scroll $05/$07, $3B tile, $3C/$3D attr) + its high-table bits; skips if off screen
+; Write one OAM entry at offset Y of wOamBuffer: screen pos = wSpriteX/Y - wSpriteScrollX/Y, tile
+; wSpriteTile, attr (wSpriteAttr << 1) | wSpriteTileHigh bit 0; wSpriteAttr bit 7 becomes the size bit
+; and x bit 8 the high-table x bit. Out: Y += 4, or unchanged if the sprite is off screen (x outside
+; -64..255, y outside -32..223). Trashes X.
 PutOamSprite:  lda     #$00
         xba
         tya
@@ -879,7 +892,7 @@ PutOamSprite:  lda     #$00
         lda     z:UIDP(wSpriteTileHigh)
         lsr     a
         lda     z:UIDP(wSpriteAttr)
-        rol     a
+        rol     a               ; carry out = size bit for the high table
         sta     a:ABS16(wOamBuffer),y
         iny
         lda     #$00
@@ -899,16 +912,19 @@ PutOamSprite:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
+; Keeps the other three sprites' bits of a high-table byte, by entry & 3.
 OamHighMaskTable:  .byte   $FC
         .byte   $F3
         .byte   $CF
         .byte   $3F
+; PutOamSprite preserving X.
 PutOamSpriteKeepX:  phx
         jsr     PutOamSprite
         plx
         rts
 
 ; ----------------------------------------------------------------------------
+; wSpriteX/Y += wSpriteScrollX/Y (screen to world coordinates for PutOamSprite).
 AddScrollToSpritePos:  rep     #$20
         .a16
         lda     z:UIDP(wSpriteX)
@@ -924,7 +940,8 @@ AddScrollToSpritePos:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; carry set if a button (or demo $7B) is down and the cursor ($14,$15) is within 16 px of the actor
+; Carry set if a button is held (pad: A, B, X or Y; mouse: either button) and the actor's on-screen
+; position is within 16 px of the cursor (wCursorX/Y) on both axes.
 IsActorClicked:  lda     a:ABS16(wMouseConnected)
         bne     @Skip
         lda     JOY1L
@@ -979,11 +996,12 @@ ReturnCarryClear:  clc
         rts
 
 ; ----------------------------------------------------------------------------
-; jmp ($0182): actor handler dispatch
+; jmp (wActorVector): UpdateActors' handler call.
 JumpVector82:  jmp     (ABS16(wActorVector))
 
 ; ----------------------------------------------------------------------------
-; returns A = random 0..A-1 (LCG $2A = $2A*5+1 times A, high byte)
+; Out: A = random 0..A-1. wRandomSeed lo = lo*5+1; hi = hi<<1 | (old bit 7 ^ old bit 4); the value is
+; (hi + lo) * A >> 8. Separate from the sim RNG.
 Random:  pha
         lda     z:UIDP(wRandomSeed)
         asl     a
@@ -1011,7 +1029,7 @@ Random:  pha
         rts
 
 ; ----------------------------------------------------------------------------
-; A(lo) * B(hi) -> A16 via $BE-$C0
+; A16 = A * B (8x8 unsigned; B = high byte of A on entry). Uses wMulDivA+0..2, Y.
 Multiply8x8:  sta     z:UIDP(wMulDivA+1)
         xba
         sta     z:UIDP(wMulDivA+2)
@@ -1035,7 +1053,8 @@ Multiply8x8:  sta     z:UIDP(wMulDivA+1)
         rts
 
 ; ----------------------------------------------------------------------------
-; copy [$82] -> [$85]; $DB,n = n zero bytes, $DB,$01 = literal $DB, $DB,$00 = end
+; Unpack [wActorVector] to [wActorPtr85]: $DB,$00 = end, $DB,$01 = a literal $DB, $DB,n = n zeros,
+; other bytes copy. The source pointer steps into the next LoROM bank at $8000.
 DecompressZeroRLE:  lda     #$00
         xba
         ldy     #$0000
@@ -1091,7 +1110,9 @@ PostYellowMenuCommand:  ldy     a:ABS16(wYellowMenuCommand)
 @Return:  rts
 
 ; ----------------------------------------------------------------------------
-PostYellowMenuCommand_CellOffset:  lda     #$00
+; In: wScratch69 = column, wScratch6A = row of the 7x7 house yard map.
+; Out: X = $54 + 20*col - 8*row, Y = $6F + 4*col + 8*row (the section's screen position (?)).
+HouseSectionScreenPos:  lda     #$00
         xba
         lda     z:UIDP(wScratch6A)
         asl     a

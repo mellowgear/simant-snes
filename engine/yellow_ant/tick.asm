@@ -7,23 +7,23 @@
 ; out: wYACmdStepResult 0 still going, $FFFF done, $FFFE target lost/blocked; $7A step counter ++; $02B5 = 1
 ;      when the order ends or the ant changes layer (?). Note wYACmdNextX/DY are reused as the next cell.
 YA_CommandStep:
-        lda     $6A
-        sta     $68
-        lda     $C1
+        lda     z:SIMDP(wClickCommand)
+        sta     z:SIMDP(wYACmdMode)
+        lda     z:SIMDP(wToolPending)
         bne     @has_command
         jmp     @check_outlet
 
 ; ----------------------------------------------------------------------------
 @has_command:  stz     a:ABS16(wYACmdStepResult)
-        lda     $68
+        lda     z:SIMDP(wYACmdMode)
         cmp     #$0003
         bcs     @load_target
         jmp     @goto_phase
 
 ; ----------------------------------------------------------------------------
-@load_target:  lda     $60
+@load_target:  lda     z:SIMDP(wFindObjectLayer)
         sta     a:ABS16(wCreatureRecLayer)
-        lda     $5C
+        lda     z:SIMDP(wFoundObjectIndex)
         sta     a:ABS16(wCreatureRecSlot)
         lda     #$F459
         sta     a:ABS16(wCreatureRecX)
@@ -45,7 +45,7 @@ YA_CommandStep:
 @target_exists:  lda     a:ABS16(wYACmdTargetFlags)
         and     #$00F0
         sta     a:ABS16(wYACmdTargetKind)
-        lda     $5E
+        lda     z:SIMDP(wFindObjectId)
         and     #$00F0
         cmp     a:ABS16(wYACmdTargetKind)
         beq     @same_kind
@@ -53,7 +53,7 @@ YA_CommandStep:
 
 ; ----------------------------------------------------------------------------
 @same_kind:  lda     z:SIMDP(wYellowLayer)
-        cmp     $60
+        cmp     z:SIMDP(wFindObjectLayer)
         bne     @approach
         lda     z:SIMDP(wYellowX)
         sec
@@ -100,23 +100,23 @@ YA_CommandStep:
 ; target moved: chase its current cell
 @approach:  lda     a:ABS16(wYACmdTargetX)
         sta     $62
-        sta     $70
+        sta     z:SIMDP(wToolTargetX)
         lda     a:ABS16(wYACmdTargetY)
         sta     $64
-        sta     $72
+        sta     z:SIMDP(wToolTargetY)
         bra     @goto_phase
 @target_gone:  lda     #$FFFE
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
-@goto_phase:  lda     $68
+@goto_phase:  lda     z:SIMDP(wYACmdMode)
         cmp     #$0001
         beq     @same_layer
         jmp     @pathfind
 
 ; ----------------------------------------------------------------------------
 @same_layer:  lda     z:SIMDP(wYellowLayer)
-        cmp     $74
+        cmp     z:SIMDP(wToolKind)
         beq     @step_direct
         jmp     @pathfind
 
@@ -127,9 +127,9 @@ YA_CommandStep:
         sta     a:ABS16(wDirFromX)
         lda     z:SIMDP(wYellowY)
         sta     a:ABS16(wDirFromY)
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         sta     a:ABS16(wDirToX)
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         sta     a:ABS16(wDirToY)
         jsl     ::Bank02::DirToTarget
         sta     a:ABS16(wYACmdTargetDir)
@@ -157,10 +157,10 @@ YA_CommandStep:
 @clamp_x:  lda     z:SIMDP(wYellowX)
         sta     a:ABS16(wYACmdNextX)
 @check_arrive:  lda     a:ABS16(wYACmdNextX)
-        cmp     $70
+        cmp     z:SIMDP(wToolTargetX)
         bne     @pathfind
         lda     a:ABS16(wYACmdNextY)
-        cmp     $72
+        cmp     z:SIMDP(wToolTargetY)
         bne     @pathfind
         ldx     a:ABS16(wYACmdNextX)
         ldy     a:ABS16(wYACmdNextY)
@@ -181,11 +181,11 @@ YA_CommandStep:
         sta     a:ABS16(wNavDirToTargetArgFromX)
         lda     z:SIMDP(wYellowY)
         sta     a:ABS16(wNavDirToTargetArgFromY)
-        lda     $74
+        lda     z:SIMDP(wToolKind)
         sta     a:ABS16(wNavDirToTargetArgToLayer)
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         sta     a:ABS16(wNavDirToTargetArgToX)
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         sta     a:ABS16(wNavDirToTargetArgToY)
         jsl     Nav_DirToTarget
         sta     a:ABS16(wYACmdTargetDir)
@@ -227,7 +227,7 @@ YA_CommandStep:
 @sfx_blocked:  lda     #$001C
         jsl     JmpPlaySfx3IfIdle
 ; walking with food on the surface lays the colony's food trail; strength decays by 1 per step down to 10
-@after_move:  inc     $7A
+@after_move:  inc     z:SIMDP(wYAStepCount)
         lda     z:SIMDP(wYellowLayer)
         cmp     #LAYER_SURFACE
         bne     @nest_gradient
@@ -269,7 +269,7 @@ YA_CommandStep:
         bra     @energy_tick
 @red_gradient:  jsl     ::Bank02::NestC_MarkExit
 ; every 2nd step: -1 energy; a female that has not founded a nest also drains the black colony
-@energy_tick:  lda     $7A
+@energy_tick:  lda     z:SIMDP(wYAStepCount)
         and     #$0001
         bne     @arrival_checks
         lda     z:SIMDP(wYellowKind)
@@ -301,24 +301,24 @@ YA_CommandStep:
 
 ; ----------------------------------------------------------------------------
 ; on a nest hole: go down if the goal is in a nest, or if this hole is the goal itself
-@on_entrance:  lda     $74
+@on_entrance:  lda     z:SIMDP(wToolKind)
         cmp     #$0001
         beq     @target_surface
         bcs     @enter_nest
 @target_surface:  lda     z:SIMDP(wYellowLayer)
-        cmp     $74
+        cmp     z:SIMDP(wToolKind)
         beq     @at_x
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @at_x:  lda     z:SIMDP(wYellowX)
-        cmp     $70
+        cmp     z:SIMDP(wToolTargetX)
         beq     @at_y
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @at_y:  lda     z:SIMDP(wYellowY)
-        cmp     $72
+        cmp     z:SIMDP(wToolTargetY)
         beq     @enter_nest
         jmp     @check_arrived
 
@@ -327,25 +327,25 @@ YA_CommandStep:
         sta     a:ABS16(wYACmdPrevLayer)
         jsl     YA_EnterNest
         lda     a:ABS16(wYACmdPrevLayer)
-        cmp     $74
+        cmp     z:SIMDP(wToolKind)
         beq     @entered_x
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @entered_x:  lda     a:ABS16(wYACmdNextX)
-        cmp     $70
+        cmp     z:SIMDP(wToolTargetX)
         beq     @entered_y
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @entered_y:  lda     a:ABS16(wYACmdNextY)
-        cmp     $72
+        cmp     z:SIMDP(wToolTargetY)
         beq     @entered
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @entered:  lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         lda     #$FFFF
         sta     a:ABS16(wYACmdStepResult)
         jmp     @check_arrived
@@ -357,36 +357,36 @@ YA_CommandStep:
         sta     a:ABS16(wYACmdPrevLayer)
         jsl     YA_LeaveNest
         lda     a:ABS16(wYACmdPrevLayer)
-        cmp     $74
+        cmp     z:SIMDP(wToolKind)
         beq     @exit_x
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @exit_x:  lda     a:ABS16(wYACmdNextX)
-        cmp     $70
+        cmp     z:SIMDP(wToolTargetX)
         beq     @exit_y
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @exit_y:  lda     a:ABS16(wYACmdNextY)
-        cmp     $72
+        cmp     z:SIMDP(wToolTargetY)
         beq     @exited
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
 @exited:  lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         lda     #$FFFF
         sta     a:ABS16(wYACmdStepResult)
         jmp     @check_arrived
 
 ; ----------------------------------------------------------------------------
-; standing on a goal nest cell of terrain $14: non-queens hop to the other nest layer at the same x,y (?)
-@nest_tile_check:  ldx     $70
-        ldy     $72
+; standing on a goal NEST_CROSSING cell: non-queens hop to the other nest layer at the same x,y
+@nest_tile_check:  ldx     z:SIMDP(wToolTargetX)
+        ldy     z:SIMDP(wToolTargetY)
         lda     z:SIMDP(wYellowLayer)
         jsl     Cell_GetTerrain
-        cmp     #$0014
+        cmp     #NEST_CROSSING
         beq     @swap_nest
         jmp     @check_arrived
 
@@ -394,10 +394,10 @@ YA_CommandStep:
 @swap_nest:  lda     z:SIMDP(wYellowKind)
         cmp     #YA_KIND_QUEEN
         beq     @check_arrived
-        lda     $70
+        lda     z:SIMDP(wToolTargetX)
         cmp     z:SIMDP(wYellowX)
         bne     @check_arrived
-        lda     $72
+        lda     z:SIMDP(wToolTargetY)
         cmp     z:SIMDP(wYellowY)
         bne     @check_arrived
         lda     z:SIMDP(wYellowLayer)
@@ -431,7 +431,7 @@ YA_CommandStep:
         sta     a:ABS16(wYASetOccMarker)
         jsl     YA_SetOccupancyAndPos
         lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         lda     z:SIMDP(wYellowLayer)
         cmp     #LAYER_RED_NEST
         bne     @swapped                ; no-op compare, both paths land here
@@ -441,15 +441,15 @@ YA_CommandStep:
 @check_arrived:  lda     a:ABS16(wYACmdStepResult)
         bne     @check_result
         lda     z:SIMDP(wYellowLayer)
-        cmp     $74
+        cmp     z:SIMDP(wToolKind)
         bne     @check_result
         lda     z:SIMDP(wYellowX)
-        cmp     $70
+        cmp     z:SIMDP(wToolTargetX)
         bne     @check_result
         lda     z:SIMDP(wYellowY)
-        cmp     $72
+        cmp     z:SIMDP(wToolTargetY)
         bne     @check_result
-        lda     $68
+        lda     z:SIMDP(wYACmdMode)
         cmp     #$0000
         bne     @check_result
         lda     #$FFFF
@@ -462,17 +462,17 @@ YA_CommandStep:
 @aborted:  cmp     #$FFFE
         bne     @not_aborted
         lda     #$0001
-        sta     f:$02B5
+        sta     f:LOWRAM(wFollowYellowPending)
         jmp     @place_ant
 
 ; ----------------------------------------------------------------------------
-@not_aborted:  lda     $68
+@not_aborted:  lda     z:SIMDP(wYACmdMode)
         cmp     #$0003
         bne     @check_feed_mode
         lda     #$0001
         sta     a:ABS16(wYellowFighting)
-        ldx     $5C
-        lda     $60
+        ldx     z:SIMDP(wFoundObjectIndex)
+        lda     z:SIMDP(wFindObjectLayer)
         jsl     FightYellowAnt
         lda     #$0000
         sta     a:ABS16(wYellowFighting)
@@ -507,7 +507,7 @@ YA_CommandStep:
         sta     a:ABS16(wYACmdTargetFlags)
         lda     z:SIMDP(wYellowLayer)
         sta     a:ABS16(wCreatureRecLayer)
-        lda     $5C
+        lda     z:SIMDP(wFoundObjectIndex)
         sta     a:ABS16(wCreatureRecSlot)
         lda     a:ABS16(wYACmdTargetX)
         sta     a:ABS16(wCreatureRecX)

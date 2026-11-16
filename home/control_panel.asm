@@ -1,5 +1,7 @@
 ; Behavior / Caste control panels (modes $24-$27).
-; modes $24/$26: Control > Behavior ($24) and Control > Caste ($26) panel setup (same handler)
+; modes $24/$26: Control > Behavior ($24) and Control > Caste ($26) panel setup (same handler).
+; Loads that panel's gfx, palette, music and ratios, then resumes the sim task: the colony
+; keeps running while the panel is open.
 GM_ControlPanel_Init:  jsr     DisableNmi
         lda     #$80
         sta     INIDISP
@@ -26,9 +28,9 @@ GM_ControlPanel_Init:  jsr     DisableNmi
         sty     z:UIDP(wBigDigitBase)
         lda     #ACTOR_KIND_CURSOR
         jsl     SpawnActor
-        stz     a:ABS16(wCursorDragX)
+        stz     a:ABS16(wCursorTile)
         lda     #$18
-        sta     a:ABS16(wCursorHotspotY)
+        sta     a:ABS16(wCursorAttr)
         lda     #ACTOR_KIND_MENU_HOTSPOTS
         jsl     SpawnActor
         rep     #$20
@@ -263,7 +265,9 @@ GM_ControlPanel:  jsr     WaitFrame
 @loadCaste:  jsr     LoadCasteRatios
 @drawNumbers:  jsr     DrawControlPanelNumbers
         bra     ControlPanel_CheckExit
-; manual mode: if A/left button held, move triangle cursor and recompute the three ratios
+; manual mode: if A/left button held, move triangle cursor and recompute the three ratios.
+; Point = (cursor x - $4E, $A7 - cursor y): origin at the triangle's bottom-left corner.
+; A point or ratio outside the triangle is undone from the backups.
 ControlPanel_HandleDrag:  lda     a:ABS16(wMouseConnected)
         bne     @mouse
         lda     JOY1L
@@ -322,9 +326,9 @@ ControlPanel_Loop:  jmp     GM_ControlPanel
 ; menu item 2: play click sfx then exit panel
 ControlPanel_ExitButton:  lda     #$2C
         jsl     f:PlaySfx3
-; restore previous mode (LA3BD) then fall into ControlPanel_Close
+; back to the view the panel was opened from (MapView_SetExitMode), then ControlPanel_Close
 ControlPanel_RestoreMode:  jsr     MapView_SetExitMode
-; clear panel task flag, tear down screen, set $4F=1
+; pause the sim task, fade out, wPanelOpen = 1
 ControlPanel_Close:  stz     a:ABS16(wTaskActive+4)
         jsr     StopMusicAndFadeOutMosaic
         lda     #$01
@@ -469,24 +473,24 @@ RestoreCursorPoint:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; load behavior ratios (wNurseRatio,$028C,$028A) into $A4/$A6/$A8 and compute cursor point
+; load behaviour shares nurse/dig/forage into wRatioA/B/C and compute the cursor point
 LoadBehaviorRatios:  ldy     a:ABS16(wNurseRatio)
         sty     z:UIDP(wRatioA)
-        ldy     a:ABS16(wForagerRatio)
-        sty     z:UIDP(wRatioB)
         ldy     a:ABS16(wDiggerRatio)
+        sty     z:UIDP(wRatioB)
+        ldy     a:ABS16(wForagerRatio)
         sty     z:UIDP(wRatioC)
         jsr     RatiosToCursorPoint
         rts
 
 ; ----------------------------------------------------------------------------
-; write $A4/$A6/$A8 back to wNurseRatio/$028C/$028A
+; write wRatioA/B/C back to wNurseRatio/wDiggerRatio/wForagerRatio
 StoreBehaviorRatios:  ldy     z:UIDP(wRatioA)
         sty     a:ABS16(wNurseRatio)
         ldy     z:UIDP(wRatioB)
-        sty     a:ABS16(wForagerRatio)
-        ldy     z:UIDP(wRatioC)
         sty     a:ABS16(wDiggerRatio)
+        ldy     z:UIDP(wRatioC)
+        sty     a:ABS16(wForagerRatio)
         rts
 
 ; ----------------------------------------------------------------------------
@@ -540,7 +544,7 @@ StoreCasteRatios:  ldy     z:UIDP(wRatioC)
         rts
 
 ; ----------------------------------------------------------------------------
-; draw the three values (percent or ant counts per $44) with suffix text
+; draw the three values (percent, or ant counts when wControlPanelNumbers = 0) with suffix text
 DrawControlPanelNumbers:  lda     #$70
         sta     z:UIDP(wTextMapHigh)
         lda     a:ABS16(wControlPanelNumbers)
@@ -583,7 +587,7 @@ DrawControlPanelNumbers:  lda     #$70
         rts
 
 ; ----------------------------------------------------------------------------
-; print $A8/$A4/$A6 as numbers at three fixed tile positions
+; print wRatioC (top corner: forage/breeders), wRatioA (bottom right), wRatioB (bottom left)
 DrawRatioValues:  lda     #$30
         sta     z:UIDP(wTextAttr)
         ldx     #$0719
@@ -601,7 +605,7 @@ DrawRatioValues:  lda     #$30
 ; convert behavior percentages to ant counts of wBlackPopulation into $A4/$A6/$A8
 BehaviorRatiosToCounts:  rep     #$20
         .a16
-        lda     a:ABS16(wDiggerRatio)
+        lda     a:ABS16(wForagerRatio)
         sep     #$20
         .a8
         jsr     PercentOfBlackPopulation
@@ -609,7 +613,7 @@ BehaviorRatiosToCounts:  rep     #$20
         .a16
         lda     z:UIDP(wMulDivResult)
         sta     z:UIDP(wRatioC)
-        lda     a:ABS16(wForagerRatio)
+        lda     a:ABS16(wDiggerRatio)
         sep     #$20
         .a8
         jsr     PercentOfBlackPopulation
@@ -710,7 +714,8 @@ PercentOfBlackEggs:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; convert triangle point $9E/$A0 to three percentages $A4/$A6/$A8 (sum 100)
+; Barycentric split of wPointX/Y on an equilateral triangle of side 100 ($1BB67/$10000 = sqrt 3):
+; t = y/sqrt3, wRatioA = x - t, wRatioB = 100 - x - t, wRatioC = 100 - A - B (= 2t, top corner).
 CursorPointToRatios:  rep     #$20
         .a16
         lda     #$0000
@@ -749,7 +754,7 @@ CursorPointToRatios:  rep     #$20
         rts
 
 ; ----------------------------------------------------------------------------
-; convert percentages $A4/$A6/$A8 to triangle point $9E/$A0
+; Inverse: wPointX = A + C/2, wPointY = C*sqrt3/2.
 RatiosToCursorPoint:  rep     #$20
         .a16
         lda     z:UIDP(wRatioC)

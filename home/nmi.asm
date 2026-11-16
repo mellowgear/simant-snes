@@ -2,6 +2,13 @@
 ; NMI VRAM job table (wNmiVramJob).
 
 ; ----------------------------------------------------------------------------
+; NMI: the per-frame vblank work, then a preemptive task switch.
+; Order: OAM DMA ($00:$0D00, $220 bytes), the pending wNmiVramJob, yellow-ant gfx rows (even
+; frames) or one spider gfx chunk (odd frames), the VRAM list, palette queue, scroll, sprite
+; reset, UpdateActors, pause check, then the 60 Hz clock (wClock*).
+; The switch saves SP in wTaskSavedSP[wCurrentTask] and resumes the next active task whose
+; slice counter runs out; the RTI then returns into that task, not the interrupted one.
+; RAM changed: wFrameCounter, wClock*, wCurrentTask, wTaskSavedSP, wTaskSliceCounter, wNmiTask4Count.
 NMI:    .a16
         rep     #$30
         pha
@@ -20,6 +27,7 @@ NMI:    .a16
         lda     #$00
         tcd
         lda     RDNMI
+; OAM DMA: channel 0, $220 bytes from the shadow OAM at $0D00 to OAMDATA
         lda     #$00
         sta     DMAP0
         lda     #$04
@@ -62,7 +70,7 @@ NMI:    .a16
         bcc     @clockDone
         stz     z:UIDP(wClockMinutes)
         inc     z:UIDP(wClockHours)
-; D=$0000 from here: the task switcher. $02B9 (word, no other reader found) counts NMIs that
+; D=$0000 from here: the task switcher. $02B9 (wNmiTask4Count, word; SimThread paces ticks on it) counts NMIs that
 ; interrupt task slot 4.
 @clockDone:  lda     #$00
         xba
@@ -74,6 +82,8 @@ NMI:    .a16
         inc     a:ABS16(wNmiTask4Count)
         bne     @noTick
         inc     a:ABS16(wNmiTask4Count+1)
+; Y = slot*2. Slots with wTaskActive=0 are skipped; a task runs again only after its
+; wTaskSliceReload NMIs (all start at 1: plain round robin). Slot 0 is never picked ($02 wraps).
 @noTick:  ldy     z:DP0(wCurrentTask)
         tsx
         stx     z:DP0(wTaskSavedSP),y
@@ -104,6 +114,7 @@ NMI:    .a16
         rti
 
 ; ----------------------------------------------------------------------------
+; Joypad only: Start (wJoyPressed bit 12) sets wPauseRequest. Ignored with a mouse plugged in.
 NmiCheckPause:
         .a8
         lda     a:ABS16(wMouseConnected)
@@ -116,6 +127,11 @@ NmiCheckPause:
 @done:  rts
 
 ; ----------------------------------------------------------------------------
+; Add a task in the next slot (wTaskCount): A = bank, X = entry address.
+; Builds a fake interrupt frame on the new stack at $(slot+3)FF (page 3 for slot 0): bank/PC/P
+; for RTI, then A/X/Y (=entry), B, D = slot*$100, as NMI's restore expects. The first NMI that
+; picks the slot jumps to the entry. Returns on the caller's stack.
+; RAM changed: wTaskSavedSP, wTaskSlice*, wTaskActive for the slot, wTaskCount += 2.
 CreateTask:
         sta     z:DP0(wNewTaskBank)
         stx     z:DP0(wNewTaskEntry)
@@ -158,6 +174,8 @@ CreateTask:
         rts
 
 ; ----------------------------------------------------------------------------
+; Run VRAM job wNmiVramJob (one per frame). Jobs that INC it instead of clearing it chain:
+; $0E-$15 and $16-$1D each upload eight $800 blocks over eight frames, $21-$23 three.
 NmiDispatchVramJob:
         lda     z:UIDP(wNmiVramJob)
         xba
@@ -584,7 +602,7 @@ NmiVramJob1F:  lda     #$01
         rts
 
 ; ----------------------------------------------------------------------------
-; source addresses for NMI BG map upload, indexed by $4E
+; source addresses ($7E:xxxx) for NMI job $1F, indexed by wEventPopupIndex
 NmiBgMapSrcTable:
         .byte   $00
         .byte   $20
@@ -637,7 +655,7 @@ NmiVramJob20:  lda     #$90
         rts
 
 ; ----------------------------------------------------------------------------
-; palette offsets (+$9800) for NMI job $20, indexed by $4E
+; palette offsets into HousePalette+$200 for NMI job $20, indexed by wEventPopupIndex
 NmiPaletteOffsetTable:
         .byte   $00
         .byte   $00
@@ -705,7 +723,9 @@ DmaToVram_7E_800:
         rts
 
 ; ----------------------------------------------------------------------------
-; NMI VRAM job $24 (entry $24 of NmiVramJobTable, selected by wNmiVramJob; cleared when done): see code
+; NMI VRAM job $24: not a DMA. Copies $7E:$2000-$21FF to $7E:$2200 (MVN, $200 bytes) and
+; never clears wNmiVramJob, so it repeats every frame until another job or a stz replaces it.
+; Started only by UpdateWipeWindow (iris wipe), which rebuilds $2000 each frame anyway; harmless.
 NmiVramJob24:  phb
         ldy     #$2200
         ldx     #$2000
@@ -718,7 +738,8 @@ NmiVramJob24:  phb
         rts
 
 ; ----------------------------------------------------------------------------
-; if $57 != $58, DMA four 128-byte rows to VRAM $4C00-$4F00
+; If wYellowGfxFrame != wYellowGfxFrameLoaded, DMA four 128-byte rows from $00:$1E00 to
+; VRAM $4C00/$4D00/$4E00/$4F00 and mark the frame loaded.
 NmiUploadBgRows:  lda     z:UIDP(wYellowGfxFrame)
         cmp     z:UIDP(wYellowGfxFrameLoaded)
         bne     @rowsPending
@@ -771,7 +792,8 @@ NmiDma128Bytes:  .a16
         rts
 
 ; ----------------------------------------------------------------------------
-; upload next of 4 $200-byte tile chunks ($5B) to VRAM $4800+
+; Upload chunk wSpiderGfxChunk (0-3) of spider frame wSpiderGfxFrame: $200 bytes from
+; $1F:$8000+(frame*4+chunk)*$200 to VRAM $4800+chunk*$100. After chunk 3 marks the frame loaded.
 NmiUploadTileChunk:  .a8
         lda     z:UIDP(wSpiderGfxChunk)
         cmp     #$04

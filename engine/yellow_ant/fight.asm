@@ -121,8 +121,8 @@ FightYellowAnt:
         inc     a:ABS16(wStatBlackKilled)
         bne     @compare_kind
         inc     a:ABS16(wStatBlackKilled+2)
-; outcome is decided by "winner's kind == yellow kind", so a loss to an opponent whose flags byte
-; equals the yellow's kind would count as a win (?)
+; outcome is decided by "winner's kind == yellow kind". wYellowKind has no colony bit, so a red-side
+; yellow losing to a black ant of the same kind facing north (flags = kind<<3) counts as a win (bug)
 @compare_kind:  lda     a:ABS16(wFightYAWinnerKind)
         cmp     z:SIMDP(wYellowKind)
         beq     FightYellowAnt_YellowWon
@@ -193,17 +193,17 @@ FightYellowAnt_YellowWon:  lda     z:SIMDP(wYellowLayer)
         sta     a:$00,x
         rep     #$20
         .a16
-        lda     $68
+        lda     z:SIMDP(wYACmdMode)
         cmp     #$0003
         beq     @reset_pos
         jmp     FightYellowAnt_Done
 
 ; ----------------------------------------------------------------------------
 @reset_pos:  lda     z:SIMDP(wYellowLayer)
-        cmp     $60
+        cmp     z:SIMDP(wFindObjectLayer)
         bne     FightYellowAnt_Done
         lda     a:ABS16(wFightYAArgSlot)
-        cmp     $5C
+        cmp     z:SIMDP(wFoundObjectIndex)
         bne     FightYellowAnt_Done
         ldx     z:SIMDP(wYellowX)
         ldy     z:SIMDP(wYellowY)

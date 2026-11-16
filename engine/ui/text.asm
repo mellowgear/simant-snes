@@ -1,8 +1,10 @@
 ; Bitmap text: PrintWrappedText (word wrap), DrawChar (1bpp font $06:E600), data bank helpers.
 ; ----------------------------------------------------------------------------
-; Draw a text string ($FF end, $FE new line) with word wrap at the given width; breaks after "," and "."
-; too. Long pointer to the string in DP $79-$7B; line spacing 10 px; DP $90 counts the lines. (Called
-; from bank $00 with jsl.)
+; Draw a text string into the bitmap buffer, wrapping at the box width; line spacing 10 px.
+; In: A = box width in px, X = left x, Y = string address in bank $01, wTextY = top, wTextColor.
+; String: $FF end, $FE new line, other bytes are glyph numbers. A wrap happens only at the first glyph
+; past the right edge that isn't "," or "." (so punctuation can hang); there is no word-boundary search.
+; Out: wBoxBottom = y of the last line, wTextLines = line breaks, wTextX/Y reset to wBoxLeft/wBoxTop.
 PrintWrappedText:
         .a8
         stz     z:UIDP(wTextLines)
@@ -25,7 +27,7 @@ PrintWrappedText:
         beq     @Skip4
         cmp     #$FE
         beq     @Skip2
-        cmp     #$2C
+        cmp     #$2C            ; "," and "." never start a new line
         beq     @Skip3
         cmp     #$2E
         beq     @Skip3
@@ -53,6 +55,7 @@ PrintWrappedText:
         sta     z:UIDP(wTextY)
         jsl     PopDataBank
         rtl
+; Move the pen one 8 px cell right.
 AdvanceTextX:  lda     z:UIDP(wTextX)
         clc
         adc     #$08
@@ -60,7 +63,8 @@ AdvanceTextX:  lda     z:UIDP(wTextX)
         rts
 
 ; ----------------------------------------------------------------------------
-; draw font glyph $8D (1bpp, $06:E600) at ($73,$74) as pixels
+; Plot glyph wTextChar (8x8 1bpp, font at $06:E600) at (wTextX, wTextY) in wTextColor; set bits only,
+; clear bits leave the bitmap as it is. Preserves wTextX/Y.
 DrawChar:  lda     z:UIDP(wTextX)
         pha
         lda     z:UIDP(wTextY)
@@ -101,6 +105,7 @@ DrawChar:  lda     z:UIDP(wTextX)
         rts
 
 ; ----------------------------------------------------------------------------
+; Out: carry = next font bit, MSB first; X walks the font and reloads wGlyphByte every 8 bits.
 NextGlyphBit:  dec     z:UIDP(wGlyphBitsLeft)
         bpl     @Skip
         lda     $6E600,x
@@ -112,6 +117,7 @@ NextGlyphBit:  dec     z:UIDP(wGlyphBitsLeft)
         rts
 
 ; ----------------------------------------------------------------------------
+; Out: X = wTextChar * 8 (offset of the glyph in the font).
 GlyphOffset:  lda     #$00
         xba
         lda     z:UIDP(wTextChar)
@@ -126,6 +132,7 @@ GlyphOffset:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
+; Save DB in wSavedDataBank and set DB = $7E. Paired with PopDataBank (not nestable).
 PushDataBank7E:
         phb
         pla
@@ -134,6 +141,7 @@ PushDataBank7E:
         pha
         plb
         rtl
+; Restore DB from wSavedDataBank.
 PopDataBank:
         lda     z:UIDP(wSavedDataBank)
         pha

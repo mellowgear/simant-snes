@@ -333,7 +333,7 @@ Sim_ResetLevelState:
         pha
         lda     #$FFFF
         ldx     #$0000
-        jsl     Sim_ScatterFoodCluster
+        jsl     Sim_ScatterAntsCluster
         pla
         dec     a
         bra     @food_loop
@@ -353,7 +353,7 @@ Sim_ResetFullGameState:
         lda     #$0000
         jsl     Sim_ClearStrengthGrids
         jsl     Yard_InitHazards
-        stz     a:ABS16(wFullGameResetE73A)
+        stz     a:ABS16(wTutorialDigTarget)
         stz     a:ABS16(wHouseCellCount)
         stz     a:ABS16(wHouseCellCount)
         stz     a:ABS16(wFullGameFlagEB4E)
@@ -945,7 +945,7 @@ Sim_Cos:
         rtl
 
 ; Drops wFoodClusterCount food items in a random disc (centre = random point in the EEA8/EEAA/EEAC/EEAE rectangle, radius Rand(8)+5) onto free surface cells; terrain <$22 becomes food $48, piles $40-$4A grow by 1; counts wSurfaceFood. Arguments ignored
-Sim_ScatterFoodCluster:
+Sim_ScatterAntsCluster:
         lda     a:ABS16(wFoodClusterCount)
         sta     a:ABS16(wScatterFoodCount)
         lda     a:ABS16(wFoodClusterRectW)
@@ -1074,7 +1074,7 @@ Sim_ScatterFoodCluster:
 @done:  rtl
 ; A = count: scans columns 0-$3F, rows $10-$4F and drops a surface creature on each empty cell with terrain
 ; < $50 (40%: kind 6 soldier, state 2; else kind 2 worker, state 4) until count runs out or the table is full.
-Sim_ScatterFood:
+Sim_ScatterAnts:
         sta     a:$F085
         stz     a:$F087
 @columnLoop:
