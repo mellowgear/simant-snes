@@ -1,4 +1,5 @@
 ; Ant Encyclopedia page pointer table and pages
+; ROM $01C7F0-$01EB2E (file 0x0C7F0-0x0EB2F).
 
 
 TextEncyclopedia_SimantIsBasedOn_Pointers: ; $01C7F0

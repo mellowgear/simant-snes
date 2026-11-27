@@ -11,7 +11,7 @@ ActorCountdownFree:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $72: "THE END" lettering (seen, p1). Two sprites: the actor's own and tile $08 64 px right.
+; kind $72: "THE END" lettering. Two sprites: the actor's own and tile $08 64 px right.
 ActorProc_72_TheEndLetters:
         jsr     DrawActor
         rep     #$20

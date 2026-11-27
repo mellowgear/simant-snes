@@ -3,8 +3,8 @@
 Real bugs in SimAnt's code, found while disassembling it. **None of them are fixed in this repository**: the
 source builds the original ROM byte for byte, bugs included. The "possible fix" lines are for modders, as in pret's docs. Each entry says what goes wrong in play, shows the
 code, and gives a fix. Addresses are `bank:address` in the original ROM; routine names are the ones in
-`labels.txt`. **Verified** means the code was re-read and the effect seen in an emulator run (savestate and
-values given); **Verified (code)** means the code is certain but the run did not reach it.
+the source. **Verified** means the code was re-read and the effect seen in an emulator; **Verified (code)**
+means the code is certain but the effect was not reproduced.
 
 Background you need: creatures live in parallel byte arrays at `$7F:C000` (x), `$7F:C3E8` (y), `$7F:C7D0`
 (state), `$7F:CBB8` (flags: bit 7 red, bits 3-6 kind, bits 0-2 heading) and `$7F:CFA0` (aux: the scent budget
@@ -68,7 +68,7 @@ its own. A few lines further on, the same pattern is written correctly.
 
 ## Giving up a trail wears down the wrong scent cell
 
-**Verified (call site); the callee's halving is from reading the code.** When a trail follower gives up, it erodes
+**Verified (call site).** When a trail follower gives up, it erodes
 its colony's trail under it. The scent layers have one cell per 2x2 tiles, and the erosion routine
 `$03:9419` already converts tile coordinates to cell coordinates. The caller halves them first, so the routine
 erodes cell (x/4, y/4): a cell in the top-left quarter of the map, far from the ant.
@@ -112,7 +112,7 @@ byte to `wSpawnAux` (`$7F:EFD5`, the `Creature_Spawn` argument) instead of `wNes
 
 **Verified.** States 12 (`St12_NestScentWander`, `$02:B0B8`) and 15 (`St15_BreederReady`, `$02:AF4F`) pick the
 scent layer with `beq` on the whole flags byte, not bit 7, so every live creature reads `wRedNestScent`.
-Runtime (`c5_head`, 30 black and 4 red breeders in state 15): `St15_BreederReady` runs within 18 frames, the
+Runtime (30 black and 4 red breeders in state 15): `St15_BreederReady` runs within 18 frames, the
 black branches `$02:AF7F` / `$02:B0E8` never run in 20000 frames.
 
 ```asm
@@ -127,7 +127,7 @@ black branches `$02:AF7F` / `$02:B0E8` never run in 20000 frames.
 
 **Verified.** `St3_CarryFood` (`$02:B9EA`) checks only the terrain of the next cell and stores itself into the
 surface occupancy map (`$02:BAB4`) without reading it, so it stacks on other creatures and hides them from
-collision and fight checks. Runtime (`c5_head`, 1 frame): cell (108,15) holds slots 58, 86 (state 3) and 514,
+collision and fight checks. Runtime: in one frame, cell (108,15) holds slots 58, 86 (state 3) and 514,
 the occupancy byte only `$9E` (slot 58); six more cells stacked the same frame.
 
 ```asm
@@ -143,8 +143,8 @@ the occupancy byte only `$9E` (slot 58); six more cells stacked the same frame.
 ## The black nest floods by the red dig count
 
 **Verified.** `NestB_DigCell` gates its 1-in-64 "deep cell becomes water (`$14`)" roll on `wRedDugCells`
-instead of `wBlackDugCells` (the red twin has no roll). Runtime: `b1_win` has black 107 / red 30 dug cells, so the
-black nest never floods; `c8_head` has black 14 / red 201, so it does.
+instead of `wBlackDugCells` (the red twin has no roll). Runtime: with black 107 / red 30 dug cells the
+black nest never floods; with black 14 / red 201 it does.
 
 ```asm
 	lda wRedDugCells       ; bug: red count in the black routine
@@ -160,14 +160,14 @@ black nest never floods; `c8_head` has black 14 / red 201, so it does.
 **Verified (code).** `NestCSt4_Dig` eats stored food at (`wNestBDoDigArgA`, `wNestBDoDigArgY`) — ArgA is the
 flags, not x (black uses `wNestDigTargetX/Y`). On water (`$14`), `NestCSt4_Dig_SetTile` (`$02:F0A0`) fills
 `wSpawn*`, calls `NestB_Add` (black table, stale `wNestAdd*`) and writes `wBlackNestOccupancy`. Not reached in
-60k frames of `c5_head`.
+60k frames of play.
 **Possible fix (not applied):** `wNestDigTargetX/Y`; `NestC_Add` with `wNestAdd*` and `wRedNestOccupancy`.
 
 ## Nest entrances are never seen as plugged
 
 **Verified.** `Scent_SeedBlackNestEntrances` (`$03:9269`) looks for a pebble (`$51`) on each entrance with
-`MapIndex64` into the 128-wide surface map; the red twin (`$03:92C2`) also reads `wBlackNestTerrain`. Runtime
-(`b6_head`, ran after 424 frames): black entrance (12,32) tests tile `$00` (real tile `$50`), red (98,32)
+`MapIndex64` into the 128-wide surface map; the red twin (`$03:92C2`) also reads `wBlackNestTerrain`. Runtime:
+black entrance (12,32) tests tile `$00` (real tile `$50`), red (98,32)
 reads `$2E`. Both nests are always seeded at `$FF`, pebble or not.
 
 ```asm
@@ -204,8 +204,8 @@ overwrites them. The mower's 1-in-4 first-tick kill does clear them (`$03:EF62`)
 
 **Verified (code).** `NestB_SpawnOffspring` (`$02:D221`) and `NestC_SpawnOffspring` (`$02:E91A`) fill
 `wSpawnX`..`wSpawnAux` (`$7F:EFCD`) and call `NestB_Add` / `NestC_Add`, which read `wNestAdd*` (`$7F:EFD7`).
-The only caller (`NestB_Intruder_Resolve`, queen kind) was not reached in 200k frames of `b3_head`;
-`wSpawnX/Y/State` still hold their fill value `$55` in every saved state.
+The only caller (`NestB_Intruder_Resolve`, queen kind) was not reached in 200k frames of play;
+`wSpawnX/Y/State` still hold their fill value `$55`.
 **Possible fix (not applied):** store to `wNestAdd*` instead.
 
 ## Humans only wander when standing in the mower's section
@@ -298,7 +298,7 @@ May be deliberate (only half the sheet used).
 
 **Verified.** `StoreCasteRatios` (`$00:CEDB`, every control-panel click) writes half the breeder share to both
 `wCasteBreedersA` and `wCasteBreedersB`; the panel shows their sum, so an odd value loses 1 (no compounding: the
-next click recomputes). Runtime: `b2_head` holds $7E027E/0280/0282/0284 = 64/35/0/0 (1% became 0), `b1_win`
+next click recomputes). Runtime: $7E027E/0280/0282/0284 = 64/35/0/0 (1% became 0), or
 56/39/2/2 (5% became 4); the shares total 99.
 
 ```asm
@@ -315,7 +315,7 @@ next click recomputes). Runtime: `b2_head` holds $7E027E/0280/0282/0284 = 64/35/
 **Verified (code).** `NestCSt17_Drowning` counts black ants in `wStatRedDrowned` (`$02:E36A`; the black twin
 uses `wStatBlackStarvedDrowned`), and it swaps the two clears: the slot index clears the occupancy map and the
 cell index (0-4095) clears `wRedNestFlags`, so the drowned creature stays alive and a byte past the 500-slot
-array is zeroed. Not reached (`$02:E309`) in 40k frames of `c5_head` or `b3_long_win`.
+array is zeroed. Not reached (`$02:E309`) in 40k frames of play.
 
 ```asm
 	ldx wSweepIndex
@@ -386,18 +386,18 @@ Not bugs in play, but code the shipped game can never run (**reported**):
   nothing ever sets `$7FEB4E` (it is only cleared, at `$03:8869`), and the Full Game handler (`$00:A787`)
   ignores that bit anyway. The real win is B.Area (`$7E02ED`) = 49 and R.Area (`$7E02EF`) = 0: every one of the
   49 cells holds black ants and none holds red. There is no human counter; "drove out the humans" is only text.
-  (Found in the code by the c5 play run; the win flow is in `docs/full_game_win.md`.)
+  (The win flow is in `docs/full_game_win.md`.)
 - **`$7FE73C`** is counted up by the Full Game background pass but never read.
 - **Dead conditionals:** `$03:984E` (`bne` to the next instruction), `$03:DD1A-DD1E` (both paths meet), and the
   "energy below 10" test at `$03:B1C2`, already covered by an earlier "30 or less" test.
-- **More dead code (static read, wave 3):** `Yard_SectionSim` `$03:F25B` (all three branches land on the next
+- **More dead code:** `Yard_SectionSim` `$03:F25B` (all three branches land on the next
   store, which writes `wBlackCells` and then `wRedCells` to the same `wYardSectionCellsLast`); `Sim_InitHazards` `$03:91E9`
   (computes A*16+X and compares with `$25`, result unused); lone `rtl` bytes after the game-over spin loops
   (`$03:D4F8`, `$D6A7`, `$D6B6`); the `wYellowPossessActive` tests at `$03:C77A` and `$03:BE5B` (no call follows);
   `YA_AddEnergy`'s `cmp #0/#1/#2` chain at `$03:B1D3` (every path meets); `Rand(2)` then `beq` to the next
   line at `$03:C2F3` (it only advances the RNG); unreachable bytes `$03:C27E-C288`; `YA_Die_Finish`'s female and
   non-female game-over branches are identical.
-- **Bank $00 dead code (static read, wave 7):** code bytes after `HexDigits` (`$00:C64A`), after
+- **Bank $00 dead code:** code bytes after `HexDigits` (`$00:C64A`), after
   `BufferHexNibbleNoLead` (`$00:C681`) and before `CompareStringPrefix` (`$00:CA78`); in video.asm before
   `QueuePaletteRow` (`$00:88FF`) and after `Mode7_ScaledSin`; after `NestCameraToMapIndex` (`$00:EBB6`);
   `lda #$FF / sta wMenuSelection` after the `jmp GM_House` in `House_CancelOrExit` (`$00:DA32`); `bra @clicked`
@@ -418,13 +418,13 @@ The code disagrees with the instruction booklet (**reported**):
   mower's rectangle.
 - The mower's "grinds up 1/4 of the ants it touches" is exact only on its first tick in your section; after
   that it kills everything in its path. In other sections it quarters both colonies' populations.
-- Mating flight (**verified**, `c1_head`: `$02:9E5C` hit at pop 102, 13+16 breeders): the black rule matches
+- Mating flight (**verified**: `$02:9E5C` hit at pop 102, 13+16 breeders): the black rule matches
   (Full Game only, `wBlackPopulation` >= 100 and males + females >= 20, `BlackColonyTick`). The red colony
   (`RedColonyTick`) needs only 80 ants but 21 breeders, in any mode.
 
 ## Debug menu
 
-**Seen in play** (run d1). Holding L+R on pad 1 and both mouse buttons on a mouse in port 2 as the main menu
+**Seen in play.** Holding L+R on pad 1 and both mouse buttons on a mouse in port 2 as the main menu
 opens adds MARRIGE (sic), FULL END, SCENARIO END, GAME OVER and SOUND. MARRIGE (from the Japanese for "nuptial flight") plays the scenario-won mating-flight cutscene (modes $30-$35).
 It then goes to the scenario select (mode $17); with no scenario set up that falls through to `GM_BuildMap` ($1A),
 which shows a black screen. Normal play never gets there.

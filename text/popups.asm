@@ -1,4 +1,5 @@
 ; Window frames, panel labels, popup messages (with/without picture) and status ticker
+; ROM $019FC2-$01B18A (file 0x09FC2-0x0B18B).
 
 
 TextPopup_FrameTopWide: ; $019FC2

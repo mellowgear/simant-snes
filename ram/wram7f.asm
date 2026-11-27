@@ -1,4 +1,5 @@
 ; ram/wram7f.asm -- WRAM bank $7F (sim data; code reaches it with DBR=$7F)
+; Equates only, emits no bytes.
 
 ; ------------------------------------------------------------------------------
 ; Map buffers ($7F:0000-$BFFF)
@@ -8,15 +9,15 @@
 wSurfaceOccupancy            = $7F0000 ; [$2000] flags byte of the creature on each surface tile, 0 empty, $FE/$FF yellow ant
 wBlackNestOccupancy          = $7F2000 ; [$1000] black nest occupancy
 wRedNestOccupancy            = $7F3000 ; [$1000] red nest occupancy
-wBlackNestScent              = $7F4000 ; [$800] black nest scent 0-255
-wRedNestScent                = $7F4800 ; [$800] red nest scent
-wBlackTrailScent             = $7F5000 ; [$800] black food trail scent
-wRedTrailScent               = $7F5800 ; [$800] red food trail scent
+wBlackNestScent              = $7F4000 ; [$800] black nest scent 0-255 ($03:9389)
+wRedNestScent                = $7F4800 ; [$800] red nest scent ($03:93AD)
+wBlackTrailScent             = $7F5000 ; [$800] black food trail scent ($03:93D1)
+wRedTrailScent               = $7F5800 ; [$800] red food trail scent ($03:93F5)
 wSurfaceTerrain              = $7F6000 ; [$2000] surface terrain codes TERRAIN_*
-wBlackNestTerrain            = $7F8000 ; [$1000] black nest terrain NEST_* (init $2E, row 0 $1C-$1F)
+wBlackNestTerrain            = $7F8000 ; [$1000] black nest terrain NEST_* (init $2E, row 0 $1C-$1F) ($03:8507)
 wRedNestTerrain              = $7F9000 ; [$1000] red nest terrain
-wBlackNestExitGradient       = $7FA000 ; [$1000] distance-to-surface: $FF row 0, dug = max(nbrs)-1, 0 solid
-wRedNestExitGradient         = $7FB000 ; [$1000] red nest exit gradient
+wBlackNestExitGradient       = $7FA000 ; [$1000] distance-to-surface: $FF row 0, dug = max(nbrs)-1, 0 solid ($02:90F1)
+wRedNestExitGradient         = $7FB000 ; [$1000] red nest exit gradient ($02:9196)
 
 ; ------------------------------------------------------------------------------
 ; Creature table A: Surface, 1000 slots x 5 parallel byte arrays
@@ -69,12 +70,12 @@ wSurfaceCount                = $7FE77E ; [2] used slots in table A
 wBlackNestCount              = $7FE780 ; [2] used slots in table B
 wRedNestCount                = $7FE782 ; [2] used slots in table C
 wSweepIndex                  = $7FE784 ; [2] slot index of the current sweep
-wSimTick                     = $7FE788 ; [2] sim tick counter 0-$1000
+wSimTick                     = $7FE788 ; [2] sim tick counter 0-$1000 ($02:AB58)
 wBlackSectionsColonized      = $7FE78E ; [2] black sections that went 0 -> nonzero strength (Yard_SpreadColony); 1 at new game; never read
 wRedSectionsColonized        = $7FE790 ; [2] red twin of wBlackSectionsColonized
 wRedSectionsWiped            = $7FE792 ; [2] red sections whose strength reached 0 (mower cuts 1/4)
 wBlackSectionsWiped          = $7FE794 ; [2] black sections whose strength reached 0 (mower cuts 1/4)
-wBlackEggs                   = $7FE796 ; [2] black kind-group k0 eggs (not in population)
+wBlackEggs                   = $7FE796 ; [2] black kind-group k0 eggs (not in population) ($02:92D3)
 wBlackWorkers                = $7FE798 ; [2] black k1+k2+k3+k5
 wBlackSoldiers               = $7FE79A ; [2] black k6+k7+k9
 wBlackMales                  = $7FE79C ; [2] black k4 (male breeder; k8 is female)
@@ -85,12 +86,12 @@ wRedWorkers                  = $7FE7A4 ; [2] red k1+k2+k3+k5
 wRedSoldiers                 = $7FE7A6 ; [2] red k6+k7+k9
 wRedMales                    = $7FE7A8 ; [2] red k4 (sex of k4/k8 not decidable from code)
 wRedFemales                  = $7FE7AA ; [2] red k8; rebirth of a red yellow ant takes one
-wRedQueenAlive               = $7FE7AC ; [2] red queen count (k28), 1 alive / 0 destroyed
+wRedQueenAlive               = $7FE7AC ; [2] red queen count (k28), 1 alive / 0 destroyed ($02:93D3)
 wSurfaceStateCountBlack      = $7FE7C6 ; [$20] [$20] live black creatures per state (words; surface and both nests); cleared by ResetStateCounts
 wBlackState5Count            = $7FE7D0 ; [2] = wSurfaceStateCountBlack+10 (state 5); added to state 4 for the dig group
 wBlackRecruitCount           = $7FE7D2 ; [2] = wSurfaceStateCountBlack+12 (state 6, commanded); Black_ReleaseRecruits budget
 wSurfaceStateCountRed        = $7FE7E6 ; [$20] [$20] red twin of wSurfaceStateCountBlack
-wKindCounts                  = $7FE804 ; [$40] histogram of flags>>3 (32 words, colony*16+kind)
+wKindCounts                  = $7FE804 ; [$40] histogram of flags>>3 (32 words, colony*16+kind) ($02:923B)
 
 ; ------------------------------------------------------------------------------
 ; Statistics ($7F:E844-$E863)
@@ -145,16 +146,16 @@ wYAPlaceY                    = $7FE93C ; [2] cell y for wYAPlaceX
 wYellowEnergyFrac            = $7FE93F ; [1] fraction byte
 wYellowEnergy                = $7FE940 ; [1] energy 0-100 (yellow bar)
 wYellowStarveCounter         = $7FE942 ; [2] at 100 the yellow ant starves
-wYellowHungry                = $7FE944 ; [2] energy <= 30 (HANDLERS misnamed it recruit flag)
-wBlackEntranceXByRow         = $7FE946 ; [$80] black entrance x per surface row (64 words)
-wRedEntranceXByRow           = $7FE9C6 ; [$80] red entrance x per row
+wYellowHungry                = $7FE944 ; [2] energy <= 30
+wBlackEntranceXByRow         = $7FE946 ; [$80] black entrance x per surface row (64 words) ($03:9269)
+wRedEntranceXByRow           = $7FE9C6 ; [$80] red entrance x per row ($03:92C2)
 wBlackStrengthGrid           = $7FEA46 ; [$80] Full Game black strength per cell, word index (y*8+x), 7x7 used, cap 250; mower-section pop
 wRedStrengthGrid             = $7FEAC6 ; [$80] red strength per cell
 wNewColoniesBlack            = $7FEB48 ; [2] pending black flights to place
 wNewColoniesRed              = $7FEB4A ; [2] pending red flights
 wFullGameFlagEB4E            = $7FEB4E ; [2] only ever cleared ($03:8869); dead win path $03:F276
 wBlackAlwaysWins          = $7FEB50 ; [2] nonzero: black always wins fights (FightWinner)
-wRedCells                    = $7FEB5C ; [2] cells with red>0
+wRedCells                    = $7FEB5C ; [2] cells with red>0 ($03:F034)
 wBlackCells                  = $7FEB5E ; [2] cells with black>0
 wBlackPopulation             = $7FEB60 ; [2] status-bar black count (incl. yellow ant)
 wRedPopulation               = $7FEB62 ; [2] status-bar red count
@@ -196,7 +197,7 @@ wMowerLastSectionX           = $7FFBDF ; [2] section seen last tick
 wMowerLastSectionY           = $7FFBE1 ; [2] section seen last tick
 
 ; ------------------------------------------------------------------------------
-; Sim globals and scratch named in wave 3 from where they are used (no meaning known yet):
+; Sim globals and scratch named from where they are used (no meaning known yet):
 ;   w<Routine>Arg{A,X,Y} = register stored on entry, w<Routine>Temp<n> = that routine's scratch,
 ;   Comments give size and meaning; "write-only" = never read.
 

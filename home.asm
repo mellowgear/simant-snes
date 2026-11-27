@@ -1,8 +1,7 @@
 .include "includes.asm"
 
 ; Bank $00 (home): reset, the NMI task switcher, PPU/DMA helpers, sound calls, menus, message popups,
-; the game mode dispatcher (GameModeTable) and most front-end screens. Started from da65 output (wave 1);
-; since wave 2 these files are hand-edited (the generator is retired) and split by subject.
+; the game mode dispatcher (GameModeTable) and most front-end screens. Split by subject.
 .segment "HOME"
 .include "home/symbols.asm"
 .include "home/init.asm"

@@ -1,4 +1,5 @@
 ; History/graph screen labels
+; ROM $019BAC-$019C03 (file 0x09BAC-0x09C04).
 
 
 TextHistory_BPop: ; $019BAC

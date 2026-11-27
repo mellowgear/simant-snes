@@ -1,4 +1,5 @@
 ; Encyclopedia topic list, debug font test, save-slot strings and debug sound test
+; ROM $0189E7-$018C1C (file 0x089E7-0x08C1D).
 
 
 TextMisc_89E7: ; $0189E7

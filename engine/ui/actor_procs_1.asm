@@ -508,7 +508,7 @@ ActorProc_2B_PanelExitButton:
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $09: small soap bubble (seen, p1)
+; kind $09: small soap bubble
 ; Drifts at (+1,+1) px/frame, drawn every other frame (see-through); a click pops it (frame 2,
 ; 8 frames) and frees the slot.
 ActorProc_09_SmallBubble:
@@ -650,7 +650,7 @@ ActorProc_0A_RainbowBubble_State2:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $0B: big rainbow soap bubble (seen, p1)
+; kind $0B: big rainbow soap bubble
 ; Same as $09 with DrawActorByBankMode (large sprites), pop frame 8.
 ActorProc_0B_BigBubble:
         txy
@@ -712,7 +712,7 @@ ActorProc_0B_BigBubble_State2:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $0C: butterfly with shadow (seen, p1)
+; kind $0C: butterfly with shadow
 ; Drifts (1.0, 0.5); stops while the cursor is on it. Frames 0/4/8 flap, flipped by VX sign,
 ; $10 px shadow. Never despawns.
 ActorProc_0C_ButterflyShadowed:
@@ -1099,7 +1099,7 @@ ActorProc_0E_UnusedCrawler_SetFramePtrs:  ldy     #$F0B8
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $0F: reddish-brown beetle with long antennae (Level 8, map 2): random walk, 8-way frames (seen, p2)
+; kind $0F: reddish-brown beetle with long antennae (Level 8, map 2): random walk, 8-way frames
 ; Random walk: 1 walk (0.75 px/f) for 60f, 2 turn one eighth every 20f, 1-4 times; if it ends on a
 ; heading with dir&3 != 0, 3 crouch 30f then 4 hop (8.0 px/f, height arc), else straight back to 1.
 ActorProc_0F_Beetle:
@@ -1270,7 +1270,7 @@ ActorProc_0F_Beetle_SetFramePtrs:  ldy     #$F0F8
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $10, $15: butterfly: $10 dark blue (Level 8, map 2), $15 big white with shadow (Level 2, map 7) (seen, p2)
+; kind $10, $15: butterfly: $10 dark blue (Level 8, map 2), $15 big white with shadow (Level 2, map 7)
 ; Flies (4.0, 0.5), stops under the cursor. Draws a 2x2 of 32px sprites (tile from TileTable by
 ; ACTOR_FRAME/4, wings mirrored by attr bit 6), facing by VX sign, $20 shadow. Never despawns.
 ActorProc_10_Butterfly:
@@ -1410,7 +1410,7 @@ ActorProc_10_Butterfly_TileTable:  .byte   $80
         .byte   $80
         .byte   $80
         .byte   $80
-; kind $11: hornet/wasp (seen, p1)
+; kind $11: hornet/wasp
 ; Flies (4.0, 0.5), stops under the cursor. Body: 4 sprites stacked down the left column
 ; (2-frame wing flap), then 2 more at the actor position; $20 shadow. Never despawns.
 ActorProc_11_Hornet:
@@ -2086,7 +2086,7 @@ ActorProc_14_ScentEraser_Draw:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $17: firefly (seen, p1)
+; kind $17: firefly
 ; Flies at 2.0 px/f in ACTOR_DIR; on 2 of every 64 frames turns -1/0/+1 eighth at random. Stops under the
 ; cursor; 2-frame blink. Frame tables $01:F178/$F188. Never despawns.
 ActorProc_17_Firefly:
@@ -2622,7 +2622,7 @@ ActorProc_1B_Cockroach_SetFramePtrs:  ldy     #$F198
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $1C: small bug in the house room (seen, p1)
+; kind $1C: small bug in the house room
 ; 1 sits 80-90f (crouch frames, height 2); 2 hops at 3.5 px/f (height $10), turning -1/0/+1 eighth
 ; every 6f, with a 1-in-10 chance per step to land and sit again. Frame tables $01:F1B8/$F1E8.
 ActorProc_1C_HouseBug:

@@ -10,7 +10,7 @@ TILE_PIXELS      = 16
 
 ; Surface terrain (wSurfaceTerrain)
 TERRAIN_SAND          = $00    ; $00-$0F open ground
-TERRAIN_CORPSE_BLACK  = $10    ; $10-$13 (HANDLERS PlaceCorpse; terrain notes said "mound")
+TERRAIN_CORPSE_BLACK  = $10    ; $10-$13
 TERRAIN_CORPSE_RED    = $14    ; $14-$17
 TERRAIN_MOUND         = $18    ; $18-$1F 3x3 ring round a nest entrance hole (b1_f1: tiles 7-9,31-33 and 122-124,31-33)
 TERRAIN_OUTLET        = $20    ; electric outlet (house): yellow ant dies

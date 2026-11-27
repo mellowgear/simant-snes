@@ -2,7 +2,7 @@
 ; Generated once by the workspace tool gen_driver.py, now maintained by hand; assembled by tools/spcasm.cpp in the build (make).
 ; Syntax: Sony mnemonics. #$xx immediate, $xx direct page (P=0), !addr absolute, [dp]+y / [dp+x] indirect,
 ; $aaaa.b absolute bit (mov1/and1/or1/eor1/not1), $xx.b dp bit (set1/clr1/bbs/bbc). Branch operands are labels.
-; Direct page: see SPC_DRIVER.md (ARAM map).
+; Direct page: see docs/spc_driver.md (ARAM map).
 
 	.org $0600
 

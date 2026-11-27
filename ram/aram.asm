@@ -1,4 +1,5 @@
-; ram/aram.asm -- SPC700 audio RAM map (sound/SPC_DRIVER.md, docs/spc_driver.md)
+; ram/aram.asm -- SPC700 audio RAM map (docs/spc_driver.md)
+; Equates only, emits no bytes.
 
 ; ------------------------------------------------------------------------------
 ; SPC700 ARAM (64 KB; SPC700 addresses, NOT 65816 addresses)

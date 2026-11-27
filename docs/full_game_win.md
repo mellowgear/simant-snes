@@ -1,8 +1,7 @@
 # Full Game win
 
-How the Full Game is won and what plays after. **Seen via RAM edit** (play run x1): the strength grids were set
-to 48 black sections plus one mixed section, and the game's own code did the rest. People have won it by normal
-play; our own legit runs got rows 3-6 black (play runs c1-c9).
+How the Full Game is won and what plays after. Seen in an emulator by setting the strength grids
+to 48 black sections plus one mixed section; the game's own code did the rest.
 
 ## Trigger
 

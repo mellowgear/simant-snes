@@ -1,3 +1,4 @@
+# gfx.mk: graphics build rules.
 # Per-file tile counts for sheets whose tile count is not a multiple of the PNG width (16).
 build/gfx/title/maxis_logo.4bpp: COUNT = --count 104
 build/gfx/panels/panel_background.4bpp: COUNT = --count 159

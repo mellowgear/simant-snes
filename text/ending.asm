@@ -1,4 +1,5 @@
 ; Mating flight / ending story, win and lose texts, credits
+; ROM $018F51-$0198A2 (file 0x08F51-0x098A3).
 
 
 TextEnding_ForMonthsTheWorkers: ; $018F51

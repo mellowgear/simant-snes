@@ -3,9 +3,8 @@
 `unknown_1DA5AD.bin` ($1D:A5AD-$1E:F3FF, 52,819 bytes, split across the bank boundary in main.asm).
 
 What is known:
-- Nothing reads it. No code bank has a pointer, immediate address or bank byte for it; replaying the
-  b1-b5 win runs, c1/c5 and the tour (all modes, 1.4 M+ frames) records no DMA source and no
-  Decompress (`$00:8D7E`) source inside it.
+- Nothing reads it: no pointer, immediate address or bank byte in any code bank, and no DMA or Decompress
+  source inside it during play.
 - It is not a SimAnt LZ stream (the stream header's compressed length does not match), and it is not a
   copy of any decoded graphics in gfx/. 32-byte blocks repeat only within itself, which fits raw tile
   data, but it does not render as aligned 2bpp/4bpp tiles from $A5AD.

@@ -1,7 +1,7 @@
 # SimAnt (SNES) songs and sound effects
 
 There are 65 sequences (`SoundSongTable`, `$08:838B`, one `.addr` per song in bank $08). Music and SFX use the same format
-(see SPC_DRIVER.md). A sound set's song list (`SoundSetN_Songs`) is uploaded back to back to ARAM `$1380+`, with a
+(see docs/spc_driver.md). A sound set's song list (`SoundSetN_Songs`) is uploaded back to back to ARAM `$1380+`, with a
 pointer table at `$1300`. The game plays **slot k** of the current set by writing command `2*(k+1)` to an APU port:
 
 * port 0 (`$2140`, music player, lowest priority): `PlayMusic` `$00:8E88` (A = command; skipped if `$33` = 0, music off)
@@ -13,11 +13,9 @@ pointer table at `$1300`. The game plays **slot k** of the current set by writin
 The command, not the song id, is what the game code contains. So the same call site plays a different song depending on the loaded
 set (slot `$16` is a per-set surface theme, and set 0 reuses the low slots for title/menu music).
 
-"Where it plays" comes from logging every APU port write while replaying the play checkpoints' input logs
-(`tools/collect.py`: tour_head, b1_win, b2_win, b3_long_win, b3_qdead, c1_head, c3_q10end, c2_ate). The screen was
-captured 1 s after each music command and right after each SFX command (`tools/shots*.py`, `tools/montage*.png`).
+"Where it plays" comes from logging APU port writes during play.
 Confidence: **high** = seen/heard in an unambiguous context; **med** = seen, but the context is inferred; **low** = never
-triggered in the replays, so the name says only the slot. All 65 are referenced by a set except song 60.
+triggered in play, so the name says only the slot. All 65 are referenced by a set except song 60.
 
 ## Command (slot) map
 
@@ -73,7 +71,7 @@ triggered in the replays, so the name says only the slot. All 65 are referenced 
 "tracks used" = which of the 8 track slots in the header are non-zero. Track n always drives DSP voice n.
 SFX use tracks 4-7 (mostly 6/7), so a port-3 SFX steals those voices from the music.
 
-| id | name | ROM | bytes | tracks used | set:command | where it plays (evidence) | conf. |
+| id | name | ROM | bytes | tracks used | set:command | where it plays | conf. |
 |---|---|---|---|---|---|---|---|
 | 0 | `music_overview_map` | $08:A11B | 690 | 012345 | 1-10:$02 | slot $02 in game sets: Surface/Nest Overview and trail-scent map screens | high |
 | 1 | `music_black_nest` | $08:9AB3 | 750 | 012345 | 1-10:$04 | slot $04: underground view of the black (player) colony | high |
@@ -85,7 +83,7 @@ SFX use tracks 4-7 (mostly 6/7), so a port-3 SFX steals those voices from the mu
 | 7 | `music_file_menu` | $08:BF01 | 851 | 012345 | 1-10:$10 | slot $10: system/save menu ("Saving, please wait") | med |
 | 8 | `music_graphs` | $08:BD96 | 361 | 012345 | 1-10:$12 | slot $12: History Graph and Status screens | high |
 | 9 | `music_ant_information` | $08:C360 | 955 | 0123457 | 0:$0A | set 0 slot $0A: Ant Information (encyclopedia) | high |
-| 10 | `music_set0_slot06` | $08:9DA3 | 886 | 01234567 | 0:$06 | set 0 slot $06; not heard in any replay | low |
+| 10 | `music_set0_slot06` | $08:9DA3 | 886 | 01234567 | 0:$06 | set 0 slot $06; not heard in play | low |
 | 11 | `music_game_start` | $08:C256 | 264 | 012345 | 0:$04 | set 0 slot $04: plays when a game is started, before the game sound set loads | med |
 | 12 | `music_title` | $08:B5D1 | 1987 | 01234567 | 0:$02 | set 0 slot $02: title screen | high |
 | 13 | `music_surface_set1` | $08:8C2C | 1494 | 0123457 | 1:$16 | slot $16 of set 1: yard (surface) theme, per-scenario variant (not heard) | med |
@@ -93,9 +91,9 @@ SFX use tracks 4-7 (mostly 6/7), so a port-3 SFX steals those voices from the mu
 | 15 | `music_surface_set3` | $08:9204 | 1110 | 0123457 | 3:$16 | slot $16 of set 3 (not heard) | med |
 | 16 | `music_surface_set4` | $08:AF06 | 1228 | 0123457 | 4:$16 | slot $16 of set 4 (not heard) | med |
 | 17 | `music_surface_set5` | $08:CAD7 | 978 | 012345 | 5:$16 | slot $16 of set 5 (not heard) | med |
-| 18 | `music_surface_set6` | $08:C71D | 952 | 0123457 | 6:$16 | slot $16 of set 6: surface (scenario run b3) | high |
-| 19 | `music_surface_set7` | $08:D804 | 1557 | 01234567 | 7:$16 | slot $16 of set 7: surface (tutorial, scenario run b1) | high |
-| 20 | `music_surface_set8` | $08:CEAB | 1363 | 0123457 | 8:$16 | slot $16 of set 8: surface (scenario run b2) | high |
+| 18 | `music_surface_set6` | $08:C71D | 952 | 0123457 | 6:$16 | slot $16 of set 6: surface | high |
+| 19 | `music_surface_set7` | $08:D804 | 1557 | 01234567 | 7:$16 | slot $16 of set 7: surface (tutorial) | high |
+| 20 | `music_surface_set8` | $08:CEAB | 1363 | 0123457 | 8:$16 | slot $16 of set 8: surface | high |
 | 21 | `music_surface_full_game` | $08:965C | 1109 | 012345 | 9:$16 | slot $16 of set 9: surface in the full game | high |
 | 22 | `music_house` | $08:AB33 | 977 | 012345 | 9,10:$18 | slot $18 of sets 9/10: inside the house (full game) | high |
 | 23 | `music_set11_slot04` | $08:DE1B | 264 | 01234567 | 11:$04 | set 11 slot $04; not heard | low |
@@ -148,8 +146,7 @@ There is one unreferenced song record at `$08:EF3C`: 30 bytes, track 6 only, bet
 
 `audio/music/*.asm`, `audio/sfx/*.asm`: one file per sequence, named as above. They use the macros in `audio/audio_macros.inc`
 (`note C4, 12`, `instrument n`, `call label`, ...). The track header is written as label differences, so sequences can be
-edited freely. `audio/songs.asm` includes them in ROM order. `tools/build_audio.py` regenerates everything from the ROM
-(rename a song in `tools/names.py`).
+edited freely. `audio/songs.asm` includes them in ROM order.
 
 ## Heard through the debug menu
 

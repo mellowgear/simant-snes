@@ -9,7 +9,7 @@ different sets: sample 0 is slot 1 in set 0 and slot 17 in sets 1-10. A song is 
 
 `LoadSoundSet` (`$08:8085`, entry `jsl $088003`, A = set number, X = a WRAM scratch page used as direct page,
 always `$0A00`) builds an image of ARAM `$3D00-$3DE6` in that WRAM page and streams the data to the driver
-(command `$FC`, see SPC_DRIVER.md). For each sample of the set, in list order:
+(command `$FC`, see docs/spc_driver.md). For each sample of the set, in list order:
 
 * `SoundSampleTable[id]` (`$08:82FE`, 3 bytes: `.word addr-$8000`, `.byte bank-$09`) gives the sample record.
 * The record is `.word brr_len, .word loop_offset, .byte ADSR1, ADSR2, GAIN, 0`, followed by `brr_len` bytes of BRR.
@@ -94,8 +94,8 @@ handles this. In `audio/samples.asm` the incbin is split across the bank segment
 | set | context |
 |---|---|
 | 0 | boot / title / main menu / Ant Information (`lda #$00 : jsl $088003` at `$00:9422`, `$AFBB`, `$B176`, `$B70A`) |
-| 1-10 | in-game. Chosen by `$01:86D3[$0296]` = 1,2,3,4,5,6,7,8,9,9,9,10... (`$00:982A`). Seen: set 7 (tutorial, scenario run b1), 8 (run b2), 6 (run b3), 9 (full game) |
-| 11 | loaded at `$00:AB7A` with A = `$43`. Not seen in any replay |
+| 1-10 | in-game. Chosen by `$01:86D3[$0296]` = 1,2,3,4,5,6,7,8,9,9,9,10... (`$00:982A`). Seen: sets 6, 7 (tutorial), 8, 9 (full game) |
+| 11 | loaded at `$00:AB7A` with A = `$43`. Not seen in play |
 | `$0B` | `lda #$0B` before `jsl $088003` at `$00:B556`/`$B7CD`. That is set 11 |
 
 | set | samples (slot order = SRCN/instrument number) | ARAM end of samples | songs | ARAM end of songs |

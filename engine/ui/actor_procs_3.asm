@@ -757,7 +757,7 @@ ActorProc_55_EndingBushes:
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $56: "Saving. Please wait" animation (seen, p1)
+; kind $56: "Saving. Please wait" animation
 ActorProc_56_SaveAnim:
         txy
         lda     #$00

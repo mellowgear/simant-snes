@@ -1,4 +1,4 @@
-; SimAnt SPC sequence macros (see SPC_DRIVER.md "Sequence format").
+; SimAnt SPC sequence macros (see docs/spc_driver.md).
 ; note pitch, length  : pitch 0-127 (C0=0 ... note 96 = C8 = sample at its native 32 kHz rate), length in ticks (1-255, 0 = 256)
 NOTE_C=0
 NOTE_Cs=1

@@ -1,4 +1,5 @@
 ; Scent menu labels, area-name list and tutorial texts
+; ROM $01B18B-$01C777 (file 0x0B18B-0x0C778).
 
 
 TextTutorial_BlackNest_Pointers: ; $01B18B

@@ -1,4 +1,5 @@
 ; ram/sram.asm -- SRAM (battery-backed, $70:0000)
+; Equates only, emits no bytes.
 
 ; ------------------------------------------------------------------------------
 ; Battery RAM (32 KB at $70:0000-$70:7FFF, LoROM)

@@ -2400,7 +2400,7 @@ ActorProc_47_OverviewRainSpawner:
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $3A: black cat walking on the fence (seen, p1)
+; kind $3A: black cat walking on the fence
 ; Hidden on view 2. 0-1 wait 192f, appear at ($A4,$50); 2 walk the fence 1 px/2f between x $A4
 ; and $F8, turning with sfx $46; 3-5 sit down (frames up to $C6), sit/tail anim, stand up; any
 ; click: 6 crouch 64f, 7 jump off (sfx $48, falls with gravity) for 35f, then back to 0.
@@ -2721,7 +2721,7 @@ ActorProc_3A_HouseCat_State7:  tyx
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $3B: small black bird over the fence (seen, p1)
+; kind $3B: small black bird over the fence
 ; Timer runs out: fly right along y $30 at 2 px/f for 128f, pause 64f, fly back left along y $60
 ; for 128f (flipped), repeat.
 ActorProc_3B_HouseBird:
@@ -3249,7 +3249,7 @@ ActorProc_41_Stomper_Stamp:  lda     #$00
         rts
 
 ; ----------------------------------------------------------------------------
-; kind $42: shoe-sole footprint (seen, p1)
+; kind $42: shoe-sole footprint
 ; Shown 16 UI frames, then freed.
 ActorProc_42_ShoePrint:
         txy

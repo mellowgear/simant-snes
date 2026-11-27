@@ -1,4 +1,5 @@
 ; Scenario select descriptions (pointer table + texts)
+; ROM $019C20-$019FB3 (file 0x09C20-0x09FB4).
 
 
 TextScenario_ByTheRiverThis_Pointers: ; $019C20

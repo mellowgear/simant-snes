@@ -1,4 +1,5 @@
 ; In-game pull-down menus: recruit, dig/lay eggs, map views, scents, panels, save, options, speed
+; ROM $0186E8-$0189C4 (file 0x086E8-0x089C5).
 
 
 MenuGameMenu_Recruit5: ; $0186E8

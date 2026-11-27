@@ -8,6 +8,6 @@ No ROM needed to build; one is only used to verify (`make compare`). See [INSTAL
 
 - `home/`: bank $00 · `engine/sim/` $02 (and part of $03) · `engine/{lzss,scent,hazards,yellow_ant,fullgame}/` $03 · `engine/ui/` $04 · `audio/`: driver, music, samples · `gfx/`: graphics as PNG
 - `ram/`, `constants/`, `text/`, `data/`: RAM map, constants, text, tables · `tools/`: C++ build tools
-- `docs/`: [bugs and glitches](docs/bugs_and_glitches.md) (documented, not fixed), sound docs
+- `docs/`: [bugs and glitches](docs/bugs_and_glitches.md) (documented, not fixed), architecture, formats, sim, video, sound, text
 
 Banks $02-$04 call each other as `::BankNN::Name`; bank $00 and the others `.export`/`.import` (`: far`).

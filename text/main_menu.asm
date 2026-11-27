@@ -1,4 +1,5 @@
 ; Title screen menus: main menu, scenario-end menu, save slot menu
+; ROM $0180A2-$018142 (file 0x080A2-0x08143).
 
 
 MenuMainMenu_FullGame: ; $0180A2

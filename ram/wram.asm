@@ -1,5 +1,5 @@
 ; ram/wram.asm -- WRAM bank $7E
-; the wave-1 facts of ram_from_code.txt are folded in.
+; Equates only, emits no bytes.
 ; Conventions (read first):
 ;  * Every name is an absolute 24-bit equate, e.g. wYellowEnergy = $7FE940.
 ;  * The sim thread (banks $02/$03) runs with D=$0200 and DBR=$7F: a direct-page
@@ -29,7 +29,7 @@ wTaskActive                  = $7E0022 ; [8] nonzero = task runnable (4 words)
 
 wMusicEnabled                = $7E0033 ; [1] music on (1) / off (0); port-0 entry of the $33,y enable table
 wSfxEnabled                  = $7E0034 ; [3] SFX on/off for ports 1-3 ($33,y with y=port)
-wMusicCommand                = $7E0037 ; [1] last music command sent to port 0
+wMusicCommand                = $7E0037 ; [1] last music command sent to port 0 ($00:8E88)
 wSfxToggle                   = $7E003B ; [4] per-port bit-0 retrigger counter ($3B,y)
 
 ; ------------------------------------------------------------------------------
@@ -47,7 +47,7 @@ wMainMode                    = $7E010B ; [1] front-end mode, index into GameMode
 wCursorX                     = $7E0114 ; [1] hand cursor screen x (fingertip)
 wCursorY                     = $7E0115 ; [1] hand cursor screen y (mirrors $0139/$0D11 in encyclopedia)
 wTickerActive                = $7E0121 ; [1] 1 while a ticker message scrolls (StartTickerMessage/StopTicker)
-wMenuCursor                  = $7E011A ; [1] menu cursor row / choice index (MainMenuActions, scenario select, sound test). Not the mouse speed
+wMenuCursor                  = $7E011A ; [1] menu cursor row / choice index (MainMenuActions, scenario select, sound test).
 wNmiVramJob                  = $7E0188 ; [1] NMI VRAM job number*2 (NmiDispatchVramJob $00:814F: jmp ($815A,x), 37 jobs)
 
 ; ------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ wYellowY                     = $7E0248 ; [2] tile y
 wYellowLayer                 = $7E024A ; [2] LAYER_* 1 surface, 2 black nest, 3 red nest
 wYellowHeading               = $7E024C ; [2] heading 0-7
 wYellowKind                  = $7E0250 ; [2] kind byte YA_KIND_* ($10 worker, $30 soldier, +$08 carrying...)
-wYellowTrailStrength         = $7E0252 ; [2] food trail strength, starts at 200
+wYellowTrailStrength         = $7E0252 ; [2] food trail strength, starts at 200 ($03:B34C)
 wYellowColony                = $7E0254 ; [2] player colony, 0 black
 wYellowCarriedFlags          = $7E0258 ; [2] flags of the carried creature (egg/larva)
 wYellowPossessMode           = $7E0266 ; [2] possess-the-spider mode; always 0 (only writer is dead code $03:8AFD)
@@ -110,13 +110,13 @@ wNurseRatio                  = $7E028E ; [2] nurse % of the behaviour triangle (
 wMapNumber                   = $7E0296 ; [1] surface map / tileset number 0-15 (MAP_*); scenario n uses $00:D798[n-1]
 wIndoorArea                  = $7E0297 ; [1] 1 = indoor (house): no caterpillar/rain
 wGameMode                    = $7E0299 ; [1] GAMEMODE_* 0 tutorial 1 scenario 2 Full Game
-wEndFlags                    = $7E02A7 ; [1] game event flags END_* ($08 win, $10 black lost a cell ...)
+wEndFlags                    = $7E02A7 ; [1] game event flags END_* ($08 win, $10 black lost a cell ...) ($00:A746/A755/A787)
 wYellowLives                 = $7E02A9 ; [1] lives left (status bar)
 wOverviewKind                = $7E02B1 ; [1] layer shown by the overview: 0 surface, else a nest (QueueTileRedraw compares the cell's layer)
 wScentView                   = $7E02B4 ; [1] overview scent layer SCENTVIEW_* (0 hide,1-4)
-wYellowMenuCommand           = $7E02B7 ; [1] B-menu command YACMD_* for YA_DoMenuCommand $03:D792
-wMessageQueueWrite           = $7E02BB ; [2] write index of wMessageQueue
-wMessageQueueRead            = $7E02BD ; [2] read index of wMessageQueue
+wYellowMenuCommand           = $7E02B7 ; [1] B-menu command YACMD_* for YA_DoMenuCommand $03:D792 ($00:9D38)
+wMessageQueueWrite           = $7E02BB ; [2] write index of wMessageQueue ($02:F65A)
+wMessageQueueRead            = $7E02BD ; [2] read index of wMessageQueue ($00:DF79)
 wYellowWinChance             = $7E02C3 ; [1] yellow ant wins a fight if Rand(100) < this; set (energy+black-red pop)/8
 wSimTaskState                = $7E02E1 ; [1] 2 = sim task parked waiting for the main loop
 wBlackArea                   = $7E02ED ; [2] B.Area: cells with black>0 (copied from wBlackCells each pass $03:F2CE)
@@ -146,7 +146,7 @@ wGfxBuffer2                  = $7E4000 ; [$2000] graphics staging (tile sheet sl
 wGfxBuffer3                  = $7E6000 ; [$2000] graphics staging (tile sheet slot 2)
 
 ; ------------------------------------------------------------------------------
-; UI thread (D=$0100): pad, mouse, menus, scroll shadows (wave 3, bank $00 / $04)
+; UI thread (D=$0100): pad, mouse, menus, scroll shadows (bank $00 / $04)
 
 wPauseRequest                = $7E002A ; [1] set to 1 by NmiCheckPause on a START press; the UI loops then open the pause/menu (LA0D2)
 wMouseConnected              = $7E0071 ; [1] port 1 (port 2 at +1): nonzero = mouse signature seen (UpdateMousePort); menus then read wMouseButtons*
@@ -167,7 +167,7 @@ wYellowStatusEvent           = $7E02E3 ; [1] event for the yellow status actor (
 wActorVector                 = $7E0182 ; [3] handler address for JumpVector82 (D=$0100: $82); also a long pointer [$82] (bank at $84) to actor frame tables and the DecompressZeroRLE source
 
 ; ------------------------------------------------------------------------------
-; Kernel / D=$0000 page (wave 9)
+; Kernel / D=$0000 page
 
 wNewTaskBank                 = $7E0005 ; [1] CreateTask (D=0): bank of the new task's entry point (A)
 wNewTaskEntry                = $7E0006 ; [2] CreateTask: entry address (X)
@@ -207,7 +207,7 @@ wMouseButtonsPrev            = $7E007F ; [2] per port: buttons of the previous r
 wMouseSpeedSetting           = $7E0081 ; [1] Options > mouse speed: number of RotateMouseSpeedBits steps
 
 ; ------------------------------------------------------------------------------
-; UI thread direct page (D=$0100) (wave 9)
+; UI thread direct page (D=$0100)
 
 wSpriteScrollX               = $7E0105 ; [2] world x of the screen's left edge for PutOamSprite
 wSpriteScrollY               = $7E0107 ; [2] world y of the top edge
@@ -343,7 +343,7 @@ wHLineRightBit               = $7E01FC ; [1] DrawHLine: x & 7 of the right end
 wBitmapSavedX                = $7E01FD ; [2] bitmap library: saved X
 
 ; ------------------------------------------------------------------------------
-; sim page read by the UI (wave 9)
+; sim page read by the UI
 
 wHumanSpriteFlip                     = $7E0234 ; [2] (?) human state word read by the house human scene actor
 wMowerSpriteFlip                     = $7E0244 ; [2] (?) mower state word read by the house mower scene actor
@@ -387,7 +387,7 @@ wStompW                      = $7E02E9 ; [2] area width
 wStompH                      = $7E02EB ; [2] area height
 
 ; ------------------------------------------------------------------------------
-; buffers (wave 9)
+; buffers
 
 wTextBuffer                  = $7E0B00 ; [$20] text built for QueueText01 (ticker window, save menu, hex)
 wFlyAwayQueue                = $7E0BA0 ; [$20] ring of x,y pairs for kind $67 (FlyAwaySprite)
@@ -398,7 +398,7 @@ wTileBuffer                  = $7E1400 ; [$400] terrain/occupant tilemap staging
 wShadeBuffer                 = $7E1800 ; [$400] nest shade layer staging (BuildBlackNestShadeLayer)
 
 ; ------------------------------------------------------------------------------
-; Sound loader work bytes (bank $08 runs with D = caller's X = $0A00, the top of wSoundDirImage; wave 9)
+; Sound loader work bytes (bank $08 runs with D = caller's X = $0A00, the top of wSoundDirImage)
 
 wSpcSrcPtr                   = $7E0AE7 ; [3] long source pointer stepped by the upload loops (LoROM bank step via ror $E8). Was wSpcUploadPtr = $7E00E7 (wrong page)
 wSoundListPtr                = $7E0AEA ; [2] pointer into the set's sample / song list (bank $08)

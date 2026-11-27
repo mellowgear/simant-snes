@@ -1,4 +1,5 @@
 ; Area names of the scenario/full-game map
+; ROM $019ACA-$019B49 (file 0x09ACA-0x09B4A).
 
 
 TextArea_River: ; $019ACA
